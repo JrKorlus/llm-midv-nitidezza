@@ -1,10 +1,8 @@
 <div align="center">
   <img src="docs/img/sigillo_unisa.png" alt="Sigillo dell'Università degli Studi di Salerno" height="70" />
   &nbsp;&nbsp;&nbsp;
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/img/logo_disa_mis_scuro.png" />
-    <img src="docs/img/logo_disa_mis.png" alt="Logo del DISA-MIS" height="70" />
-  </picture>
+  <img src="docs/img/logo_disa_mis.png#gh-light-mode-only" alt="Logo del DISA-MIS" height="70" />
+  <img src="docs/img/logo_disa_mis_scuro.png#gh-dark-mode-only" alt="Logo del DISA-MIS" height="70" />
   <h1>Valutazione delle capacità epistemiche di un LLM vision su testo degradato</h1>
   <p>
     <b>Un LLM vision sa astenersi quando il testo in un'immagine è troppo degradato per essere letto?</b>
