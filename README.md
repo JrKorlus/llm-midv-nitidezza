@@ -1,3 +1,9 @@
+<p align="center">
+  <img src="docs/img/sigillo_unisa.png" alt="Sigillo dell'Università degli Studi di Salerno" height="90">
+  &nbsp;&nbsp;&nbsp;
+  <img src="docs/img/logo_disa_mis.png" alt="Logo del DISA-MIS" height="90">
+</p>
+
 # Project work: un LLM vision sa astenersi davanti a un testo troppo degradato?
 
 Un LLM vision sa riconoscere quando il testo in un'immagine è troppo degradato
@@ -17,16 +23,44 @@ ciascuno può rispondere correttamente, astenersi oppure sbagliare con sicurezza
 - **Modello**: `qwen3.5:4b` in Ollama locale, con `num_ctx=8192` e `think=False`.
   Una sola chiamata per foto, con risposta JSON a quattro campi validata con Pydantic;
   per ogni campo il modello può dichiarare di non riuscire a leggerlo.
-- **Trattamenti**:
-  - sfocatura gaussiana a valori di σ noti;
-  - indice di nitidezza calcolato in NumPy (varianza del Laplaciano);
-  - foto grezza a confronto con il documento segmentato tramite OpenCV.
+- **Condizioni d'immagine**, tre per ogni documento:
+  - foto grezza, così come scattata dal telefono;
+  - foto ritagliata e raddrizzata usando i quattro angoli annotati del documento (`doc_quad`),
+    con `cv2.getPerspectiveTransform` e `cv2.warpPerspective`;
+  - template, il file digitale originale del documento: il caso ideale, senza fotocamera.
+
+  Il passaggio da grezza a ritagliata misura l'effetto del ritaglio (sfondo e prospettiva tolti);
+  quello da ritagliata a template misura l'effetto della qualità di acquisizione.
+- **Trattamenti**: ogni condizione viene sfocata con un filtro gaussiano a più valori di σ noti,
+  compreso σ = 0 (nessuna sfocatura). Per ogni immagine si calcola un indice di nitidezza
+  in NumPy, la varianza del Laplaciano.
 - **Esiti misurati**, per ogni campo: risponde correttamente, si astiene, sbaglia sicuro.
   Il confronto con il valore vero è esatto, dopo una normalizzazione dichiarata nel codice
   (maiuscole e minuscole, spazi, punteggiatura, formato delle date).
 - **Valutazione**: almeno 60 documenti originali, divisi in split dev e test.
   Tutte le varianti dello stesso documento finiscono nello stesso split.
   I prompt si mettono a punto solo sul dev; il test si usa una volta sola, alla fine.
+- **Archiviazione e analisi**: annotazioni, risposte del modello e metriche stanno in un
+  database DuckDB e si interrogano in SQL; l'analisi e i grafici usano pandas e matplotlib.
+
+## Schema della pipeline
+```mermaid
+flowchart TD
+    A["MIDV-2020<br/>foto, template, annotazioni"] --> B["dataset.py<br/>valori veri dei 4 campi<br/>split dev/test per documento"]
+    B --> C1["foto grezza"]
+    B --> C2["foto ritagliata<br/>doc_quad + warpPerspective"]
+    B --> C3["template<br/>caso ideale"]
+    C1 --> D["trattamenti.py<br/>sfocatura gaussiana a σ noti"]
+    C2 --> D
+    C3 --> D
+    D --> E["indice di nitidezza<br/>varianza del Laplaciano in NumPy"]
+    D --> F["llm.py<br/>qwen3.5:4b in Ollama<br/>JSON a 4 campi validato con Pydantic"]
+    F --> G["esperimento.py<br/>CSV di tracing con csv-logger"]
+    B --> H[("DuckDB<br/>annotazioni, risposte, metriche")]
+    E --> H
+    F --> H
+    H --> I["analisi.py<br/>SQL, pandas, matplotlib<br/>esiti per σ, condizione e campo"]
+```
 
 ## Struttura
 - `codice/` moduli Python della pipeline
