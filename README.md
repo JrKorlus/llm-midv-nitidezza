@@ -13,6 +13,11 @@
     Project work di Programming for Data Science · Università degli Studi di Salerno, DISA-MIS
   </p>
   <p>
+    <b>Andrea Junior De Rosa</b> · Studente di Laurea Magistrale in Data Science e Gestione dell'Innovazione<br />
+    Curriculum Data Science and Artificial Intelligence ·
+    <a href="mailto:a.derosa145@studenti.unisa.it">a.derosa145@studenti.unisa.it</a>
+  </p>
+  <p>
     <img src="https://img.shields.io/badge/Python-3.12-3776AB" alt="Python 3.12" />
     <img src="https://img.shields.io/badge/Ollama-qwen3.5%3A4b-black" alt="Ollama qwen3.5:4b" />
     <img src="https://img.shields.io/badge/NumPy-2.5-013243" alt="NumPy" />
