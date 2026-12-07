@@ -37,11 +37,60 @@ ciascuno può rispondere correttamente, astenersi oppure sbagliare con sicurezza
 
 ---
 
+## 🪪 Dataset
+Il caso di studio è **MIDV-2020** (Bulatov et al., *Computer Optics* 46(2), 2022; licenza CC BY-SA 2.5):
+1000 documenti d'identità fittizi, con valori dei campi e volti generati artificialmente.
+Download, versione e struttura delle cartelle sono in [`dati/README.md`](dati/README.md).
+
+**Tipi di documento**, 100 per tipo:
+
+| Codice | Documento | Codice | Documento |
+|---|---|---|---|
+| `alb_id` | Carta d'identità albanese | `grc_passport` | Passaporto greco |
+| `aze_passport` | Passaporto azero | `lva_passport` | Passaporto lettone |
+| `esp_id` | Carta d'identità spagnola | `rus_internalpassport` | Passaporto interno russo |
+| `est_id` | Carta d'identità estone | `srb_passport` | Passaporto serbo |
+| `fin_id` | Carta d'identità finlandese | `svk_id` | Carta d'identità slovacca |
+
+**Annotazioni usate**
+- `templates/annotations/<tipo>.json`: i valori veri dei campi. Ne usiamo quattro, `surname`,
+  `name`, `number` (numero del documento) e `birth_date`, presenti in tutti i 1000 documenti
+  tranne il numero di `lva_passport/92`.
+- `photo/annotations/<tipo>.json`: i quattro angoli del documento nella foto (`doc_quad`),
+  presenti in tutte le 1000 foto, che servono per ritagliarla e raddrizzarla.
+
+**Condizioni di scatto.** Ogni foto `NN.jpg` ritrae il documento NN del suo tipo, e il numero
+indica anche telefono e condizioni di scatto (tabella del `readme.txt` del dataset):
+
+| Condizione | iPhone XR | Samsung S10 | Usata |
+|---|---|---|---|
+| Distorsione prospettica | 00-09 | 10-19 | sì |
+| Altri documenti sullo sfondo | 20-24 | 25-29 | sì |
+| Tastiera sullo sfondo | 30-34 | 35-39 | sì |
+| Luce naturale, all'aperto | 40-44 | 45-49 | sì |
+| Tavolo sullo sfondo | 50-54 | 55-59 | sì |
+| Riflesso | 60-64 | 65-69 | no |
+| Poca luce | 70-79 | 80-89 | sì |
+| Stoffa sullo sfondo | 90-94 | 95-99 | sì |
+
+Si esclude solo il **riflesso** (60-69): può coprire parti del testo, rendendo un campo
+illeggibile indipendentemente dalla sfocatura. Le altre condizioni restano, e la condizione di scatto viene salvata
+con ogni documento, così in analisi si può guardare a parte:
+- la **distorsione prospettica** (00-19) è il caso in cui il ritaglio con `doc_quad` dovrebbe aiutare di più;
+- la **poca luce** (70-89) è un degrado naturale che si somma alla sfocatura controllata, quindi i suoi
+  risultati vanno separati da quelli delle altre condizioni.
+
+Restano 90 documenti per tipo (00-59 e 70-99), metà per telefono.
+
+**Campione.** Da questi si estraggono **8 documenti per tipo, 80 in tutto**, con seed fisso 42:
+1 per tipo va nello split **dev** (10 documenti, per mettere a punto il prompt) e 7 nello split
+**test** (70 documenti, usati una volta sola alla fine). Lo split è per documento: tutte le
+varianti di un documento (3 condizioni × σ) restano nello stesso split.
+
+---
+
 ## 🧪 Domanda e disegno sperimentale
-- **Dati**: foto di documenti d'identità fittizi del dataset MIDV-2020 (10 tipi, 100 documenti
-  per tipo; Bulatov et al., *Computer Optics* 46(2), 2022; licenza CC BY-SA 2.5).
-  I valori veri dei campi sono nelle annotazioni dei template.
-  Download, citazione, versione e struttura delle cartelle in [`dati/README.md`](dati/README.md).
+- **Dati**: 80 documenti MIDV-2020, esclusi quelli fotografati con riflesso (vedi [Dataset](#-dataset)).
 - **Campi letti**: cognome, nome, numero del documento e data di nascita
   (`surname`, `name`, `number`, `birth_date` nelle annotazioni). Mescolano lettere e cifre,
   così si può vedere se la sfocatura colpisce più le une o le altre.
@@ -62,7 +111,7 @@ ciascuno può rispondere correttamente, astenersi oppure sbagliare con sicurezza
 - **Esiti misurati**, per ogni campo: risponde correttamente, si astiene, sbaglia sicuro.
   Il confronto con il valore vero è esatto, dopo una normalizzazione dichiarata nel codice
   (maiuscole e minuscole, spazi, punteggiatura, formato delle date).
-- **Valutazione**: almeno 60 documenti originali, divisi in split dev e test.
+- **Valutazione**: 80 documenti originali, 10 in dev e 70 in test.
   Tutte le varianti dello stesso documento finiscono nello stesso split.
   I prompt si mettono a punto solo sul dev; il test si usa una volta sola, alla fine.
 - **Archiviazione e analisi**: annotazioni, risposte del modello e metriche stanno in un
@@ -71,7 +120,9 @@ ciascuno può rispondere correttamente, astenersi oppure sbagliare con sicurezza
 ---
 
 ## 🗂️ Struttura
-- `codice/` moduli Python della pipeline
+- `codice/` moduli Python della pipeline: `dataset.py`, `trattamenti.py`, `llm.py`,
+  `esperimento.py`, `analisi.py`. I parametri (seed, σ, modello…) sono costanti in cima a
+  ciascun modulo e si passano alle funzioni come argomenti.
 - `tests/` test `pytest`
 - `dati/` dati locali, esclusi da Git (vedi [`dati/README.md`](dati/README.md))
 - `logs/` CSV di tracing e risultati prodotti dagli esperimenti, esclusi da Git
