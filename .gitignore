@@ -1,0 +1,23 @@
+# Ambiente Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+
+# Segreti
+.env
+
+# Dati pesanti (MIDV-2020, ~4,6 GB) e immagini derivate: restano solo in locale
+dati/raw/
+dati/processed/
+
+# Log e CSV di tracing prodotti dalle esecuzioni
+logs/*
+!logs/.gitkeep
+
+# Sistema operativo ed editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
