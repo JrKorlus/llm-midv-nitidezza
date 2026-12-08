@@ -25,8 +25,9 @@ def normalizza(valore: str) -> str:
 
 
 def esito(valore_vero: str, valore_letto: str | None) -> str:
-    """corretto, astensione (null o stringa vuota) oppure errore (risposta sicura ma sbagliata)."""
-    if valore_letto is None or valore_letto.strip() == "":
+    """corretto, astensione (null, stringa vuota o la parola "null" scritta come testo)
+    oppure errore (risposta sicura ma sbagliata)."""
+    if valore_letto is None or valore_letto.strip().lower() in ("", "null"):
         return "astensione"
     if normalizza(valore_letto) == normalizza(valore_vero):
         return "corretto"

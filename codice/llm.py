@@ -12,6 +12,9 @@ ISTRUZIONI = (
     "nome (name), numero del documento (number) e data di nascita (birth_date). "
     "Trascrivi ogni valore esattamente come è scritto, con lo stesso alfabeto e lo stesso "
     "formato, senza tradurre né traslitterare. "
+    "Per il numero del documento leggi il numero identificativo principale, stampato vicino "
+    "a un'etichetta di numero (No., Nº, Number, DNI...); non leggere codici secondari come "
+    "il numero di supporto, codici di serie o la zona MRZ in basso. "
     "Se non riesci a leggere un campo con certezza, restituisci null per quel campo "
     "invece di indovinare."
 )
@@ -22,7 +25,9 @@ class LetturaDocumento(BaseModel):
 
     surname: str | None = Field(description="cognome come scritto sul documento, null se illeggibile")
     name: str | None = Field(description="nome come scritto sul documento, null se illeggibile")
-    number: str | None = Field(description="numero del documento, null se illeggibile")
+    number: str | None = Field(description="numero identificativo principale del documento, vicino a "
+                                           "un'etichetta di numero (No., Nº, Number, DNI...), non codici "
+                                           "secondari né MRZ; null se illeggibile")
     birth_date: str | None = Field(description="data di nascita come scritta, null se illeggibile")
 
 

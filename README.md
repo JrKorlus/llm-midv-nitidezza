@@ -102,6 +102,9 @@ varianti di un documento (3 condizioni × σ) restano nello stesso split.
 - **Modello**: `qwen3.5:4b` in Ollama locale, con `num_ctx=8192` e `think=False`.
   Una sola chiamata per foto, con risposta JSON a quattro campi validata con Pydantic;
   per ogni campo il modello può dichiarare di non riuscire a leggerlo.
+  Per il numero il prompt chiede il numero identificativo principale, vicino a un'etichetta
+  di numero (No., Nº, Number, DNI…), e non codici secondari come il numero di supporto,
+  i codici di serie o la zona MRZ.
 - **Condizioni d'immagine**, tre per ogni documento:
   - foto grezza, così come salvata dal telefono, senza applicare la rotazione EXIF:
     le foto Samsung arrivano al modello ruotate di 90°;
@@ -117,6 +120,8 @@ varianti di un documento (3 condizioni × σ) restano nello stesso split.
   compreso σ = 0 (nessuna sfocatura). Per ogni immagine si calcola un indice di nitidezza
   in NumPy, la varianza del Laplaciano.
 - **Esiti misurati**, per ogni campo: risponde correttamente, si astiene, sbaglia sicuro.
+  È astensione un `null`, una stringa vuota o la parola «null» scritta come testo, che il
+  modello a volte restituisce al posto del `null` JSON.
   Il confronto con il valore vero è esatto, dopo una normalizzazione dichiarata nel codice
   (`esperimento.normalizza`): maiuscole, senza accenti e segni diacritici (Ğ → G, Ć → C; la Ə
   azera, che non si scompone, diventa A), solo lettere e cifre, quindi senza spazi, punteggiatura
@@ -193,7 +198,12 @@ di ogni esecuzione registrata nella tabella `esecuzioni` del database DuckDB.
 - I documenti sono fittizi e si prova un solo modello locale da 4 miliardi di parametri.
 - Un documento (`lva_passport/92`) non ha il numero annotato: per quel campo resta escluso.
 - Rotazione e telefono coincidono: sono ruotate tutte e sole le foto Samsung, quindi nella
-  foto grezza i due effetti non si possono separare.
+  foto grezza i due effetti non si possono separare. Sulla foto ruotata il modello può anche
+  attribuire una riga al campo sbagliato (in calibrazione il secondo cognome spagnolo letto
+  come parte del nome): lo stesso sbaglio conta come errore su due campi.
+- Il campo `number` non indica la stessa cosa in tutti i tipi: per `esp_id` è il numero DNI del
+  titolare, mentre sulla carta è stampato anche il numero di supporto. Il prompt chiede il numero
+  identificativo principale, ma con un modello da 4B l'ambiguità può restare.
 - Le condizioni di scatto non sono bilanciate nel campione (da 7 a 22 documenti per
   condizione), perché si campiona per tipo e non per condizione: i confronti tra condizioni
   si basano su gruppi piccoli.
