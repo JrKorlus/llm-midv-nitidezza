@@ -156,7 +156,10 @@ def iter_documenti(radice: Path, campione: Iterable[tuple[Tipo, int, str]],
                 split=split,
                 telefono=telefono,
                 condizione=condizione,
-                surname=valore_campo(voce_template, "surname"),
+                # Il secondo cognome (surname_second) c'è solo nei documenti spagnoli: il cognome vero è
+                # "primo secondo", come stampato; filter(None, ...) scarta il None degli altri tipi.
+                surname=" ".join(filter(None, [valore_campo(voce_template, "surname"),
+                                               valore_campo(voce_template, "surname_second")])),
                 name=valore_campo(voce_template, "name"),
                 number=valore_campo(voce_template, "number"),
                 birth_date=valore_campo(voce_template, "birth_date"),

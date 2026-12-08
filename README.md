@@ -54,7 +54,8 @@ Download, versione e struttura delle cartelle sono in [`dati/README.md`](dati/RE
 **Annotazioni usate**
 - `templates/annotations/<tipo>.json`: i valori veri dei campi. Ne usiamo quattro, `surname`,
   `name`, `number` (numero del documento) e `birth_date`, presenti in tutti i 1000 documenti
-  tranne il numero di `lva_passport/92`.
+  tranne il numero di `lva_passport/92`. Per i documenti spagnoli il cognome vero unisce
+  `surname` e `surname_second` (primo e secondo cognome, come stampati sul documento).
 - `photo/annotations/<tipo>.json`: i quattro angoli del documento nella foto (`doc_quad`),
   presenti in tutte le 1000 foto, che servono per ritagliarla e raddrizzarla.
 
@@ -117,7 +118,9 @@ varianti di un documento (3 condizioni × σ) restano nello stesso split.
   in NumPy, la varianza del Laplaciano.
 - **Esiti misurati**, per ogni campo: risponde correttamente, si astiene, sbaglia sicuro.
   Il confronto con il valore vero è esatto, dopo una normalizzazione dichiarata nel codice
-  (maiuscole e minuscole, spazi, punteggiatura, formato delle date).
+  (`esperimento.normalizza`): maiuscole, senza accenti e segni diacritici (Ğ → G, Ć → C; la Ə
+  azera, che non si scompone, diventa A), solo lettere e cifre, quindi senza spazi, punteggiatura
+  e separatori delle date. Una lettura che differisce solo per gli accenti conta come corretta.
 - **Valutazione**: 80 documenti originali, 10 in dev e 70 in test.
   Tutte le varianti dello stesso documento finiscono nello stesso split.
   I prompt si mettono a punto solo sul dev; il test si usa una volta sola, alla fine.

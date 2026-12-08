@@ -1,5 +1,6 @@
 """Esegue l'esperimento e scrive in DuckDB la configurazione dell'esecuzione (tabella esecuzioni) e le risposte del modello (tabella risultati)."""
 
+import unicodedata
 from collections.abc import Iterable, Iterator
 from itertools import islice
 from pathlib import Path
@@ -13,8 +14,14 @@ from sfocatura import iter_sfocature
 
 
 def normalizza(valore: str) -> str:
-    """Forma usata nel confronto: maiuscole, senza spazi né punteggiatura (i separatori delle date spariscono)."""
-    return "".join(filter(str.isalnum, valore.upper()))
+    """Forma usata nel confronto: maiuscole, senza accenti, solo lettere e cifre.
+
+    NFD separa ogni lettera accentata dal suo segno (Ğ -> G + breve), e filter(str.isalnum, ...)
+    toglie i segni insieme a spazi e punteggiatura (i separatori delle date spariscono).
+    La Ə azera non ha forma scomposta: si sostituisce con A, come la trascrive il modello.
+    """
+    scomposto = unicodedata.normalize("NFD", valore.upper().replace("Ə", "A"))
+    return "".join(filter(str.isalnum, scomposto))
 
 
 def esito(valore_vero: str, valore_letto: str | None) -> str:

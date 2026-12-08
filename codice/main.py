@@ -39,7 +39,7 @@ def prepara_dataset() -> None:
 def calibra_sigmi() -> None:
     """Calibrazione sul dev: pochi sigma distanti, per vedere dove il modello comincia a cedere."""
     id_esecuzione = esegui_esperimento(
-        DATABASE, RADICE_MIDV, CARTELLA_SEGMENTATE, split="dev", sigmi=(0, 8, 12),
+        DATABASE, RADICE_MIDV, CARTELLA_SEGMENTATE, split="dev", sigmi=(0, 6, 8, 12),
         modello="qwen3.5:4b", istruzioni=ISTRUZIONI, seed=42, limite=3,
     )
     print("Calibrazione salvata come esecuzione", id_esecuzione)
