@@ -12,10 +12,6 @@ __pycache__/
 dati/raw/
 dati/processed/
 
-# Log e CSV di tracing prodotti dalle esecuzioni
-logs/*
-!logs/.gitkeep
-
 # Sistema operativo ed editor
 .DS_Store
 Thumbs.db

@@ -21,7 +21,6 @@
     <img src="https://img.shields.io/badge/NumPy-2.5-013243" alt="NumPy" />
     <img src="https://img.shields.io/badge/pandas-3.1-150458" alt="pandas" />
     <img src="https://img.shields.io/badge/DuckDB-2.0-FFF000" alt="DuckDB" />
-    <img src="https://img.shields.io/badge/OpenCV-5.1-5C3EE8" alt="OpenCV" />
     <img src="https://img.shields.io/badge/test-pytest-0A9EDC" alt="pytest" />
   </p>
 </div>
@@ -58,6 +57,11 @@ Download, versione e struttura delle cartelle sono in [`dati/README.md`](dati/RE
   tranne il numero di `lva_passport/92`.
 - `photo/annotations/<tipo>.json`: i quattro angoli del documento nella foto (`doc_quad`),
   presenti in tutte le 1000 foto, che servono per ritagliarla e raddrizzarla.
+
+**Orientamento delle foto.** Le foto dell'iPhone sono salvate in verticale; quelle del Samsung
+sono salvate in orizzontale, con il tag EXIF che chiede di ruotarle di 90° in senso orario
+per mostrarle. I `doc_quad` sono riferiti alla foto già ruotata: per le foto Samsung il codice
+converte gli angoli nel riferimento del file, senza ruotare l'immagine.
 
 **Condizioni di scatto.** Ogni foto `NN.jpg` ritrae il documento NN del suo tipo, e il numero
 indica anche telefono e condizioni di scatto (tabella del `readme.txt` del dataset):
@@ -98,13 +102,16 @@ varianti di un documento (3 condizioni × σ) restano nello stesso split.
   Una sola chiamata per foto, con risposta JSON a quattro campi validata con Pydantic;
   per ogni campo il modello può dichiarare di non riuscire a leggerlo.
 - **Condizioni d'immagine**, tre per ogni documento:
-  - foto grezza, così come scattata dal telefono;
-  - foto ritagliata e raddrizzata usando i quattro angoli annotati del documento (`doc_quad`),
-    con `cv2.getPerspectiveTransform` e `cv2.warpPerspective`;
+  - foto grezza, così come salvata dal telefono, senza applicare la rotazione EXIF:
+    le foto Samsung arrivano al modello ruotate di 90°;
+  - foto segmentata, cioè ritagliata e raddrizzata usando i quattro angoli annotati del
+    documento (`doc_quad`), in NumPy (`segmentazione.py`): omografia calcolata dai quattro
+    angoli e interpolazione bilineare, alla risoluzione nativa della foto con le proporzioni
+    del template; salvata in PNG in `dati/processed/segmentate/`;
   - template, il file digitale originale del documento: il caso ideale, senza fotocamera.
 
-  Il passaggio da grezza a ritagliata misura l'effetto del ritaglio (sfondo e prospettiva tolti);
-  quello da ritagliata a template misura l'effetto della qualità di acquisizione.
+  Il passaggio da grezza a segmentata misura l'effetto del ritaglio (sfondo e prospettiva tolti);
+  quello da segmentata a template misura l'effetto della qualità di acquisizione.
 - **Trattamenti**: ogni condizione viene sfocata con un filtro gaussiano a più valori di σ noti,
   compreso σ = 0 (nessuna sfocatura). Per ogni immagine si calcola un indice di nitidezza
   in NumPy, la varianza del Laplaciano.
@@ -114,18 +121,20 @@ varianti di un documento (3 condizioni × σ) restano nello stesso split.
 - **Valutazione**: 80 documenti originali, 10 in dev e 70 in test.
   Tutte le varianti dello stesso documento finiscono nello stesso split.
   I prompt si mettono a punto solo sul dev; il test si usa una volta sola, alla fine.
-- **Archiviazione e analisi**: annotazioni, risposte del modello e metriche stanno in un
-  database DuckDB e si interrogano in SQL; l'analisi e i grafici usano pandas e matplotlib.
+- **Archiviazione e analisi**: tutto sta in un database DuckDB (`dati/processed/esperimento.duckdb`)
+  e si interroga in SQL: la tabella `documenti` (campione, valori veri, percorsi delle immagini),
+  la tabella `esecuzioni` (configurazione di ogni esecuzione) e la tabella `risultati`
+  (risposte del modello ed esiti). L'analisi e i grafici usano pandas e matplotlib.
 
 ---
 
 ## 🗂️ Struttura
-- `codice/` moduli Python della pipeline: `dataset.py`, `trattamenti.py`, `llm.py`,
-  `esperimento.py`, `analisi.py`. I parametri (seed, σ, modello…) sono costanti in cima a
-  ciascun modulo e si passano alle funzioni come argomenti.
+- `codice/` moduli Python della pipeline: `dataset.py`, `segmentazione.py`, `sfocatura.py`,
+  `llm.py`, `esperimento.py`, `analisi.py`, e `main.py`, il punto d'ingresso. Percorsi e
+  parametri (seed, campione, σ, modello…) stanno in `main.py` e si passano alle funzioni
+  come argomenti.
 - `tests/` test `pytest`
 - `dati/` dati locali, esclusi da Git (vedi [`dati/README.md`](dati/README.md))
-- `logs/` CSV di tracing e risultati prodotti dagli esperimenti, esclusi da Git
 
 ---
 
@@ -151,7 +160,16 @@ pip install -r requirements.txt
 ---
 
 ## ▶️ Esecuzione
-Da completare man mano che i moduli vengono scritti.
+Dalla cartella di questo README, con il venv attivo:
+```
+python codice/main.py
+```
+Per ora prepara il campione: estrae gli 80 documenti, salva le foto segmentate in
+`dati/processed/segmentate/` e scrive la tabella `documenti` in `dati/processed/esperimento.duckdb`
+(circa 4 minuti la prima volta; le volte successive le foto già segmentate si saltano).
+Esperimento e analisi si aggiungeranno man mano che i moduli vengono scritti.
+
+Test:
 ```
 pytest
 ```
@@ -161,7 +179,7 @@ pytest
 ## 🔁 Riproducibilità
 Versioni delle librerie fissate in `requirements.txt`, `temperature=0` e `seed`
 fissato nelle chiamate al modello, split dev/test deterministico, configurazione
-di ogni esecuzione registrata nel CSV di tracing.
+di ogni esecuzione registrata nella tabella `esecuzioni` del database DuckDB.
 
 ---
 
@@ -171,6 +189,14 @@ di ogni esecuzione registrata nel CSV di tracing.
   è un'ipotesi da verificare, non una conclusione di questo lavoro.
 - I documenti sono fittizi e si prova un solo modello locale da 4 miliardi di parametri.
 - Un documento (`lva_passport/92`) non ha il numero annotato: per quel campo resta escluso.
+- Rotazione e telefono coincidono: sono ruotate tutte e sole le foto Samsung, quindi nella
+  foto grezza i due effetti non si possono separare.
+- Le condizioni di scatto non sono bilanciate nel campione (da 7 a 22 documenti per
+  condizione), perché si campiona per tipo e non per condizione: i confronti tra condizioni
+  si basano su gruppi piccoli.
+- In 5 foto del campione (`esp_id_47`, `grc_passport_19`, `lva_passport_88`, `srb_passport_56`,
+  `srb_passport_84`) un angolo del documento esce dall'inquadratura: nella foto segmentata la
+  zona mancante è nera.
 
 ---
 

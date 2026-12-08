@@ -148,8 +148,14 @@ Particolarità da ricordare per il confronto con le risposte del modello:
 
 ## 5. Risoluzioni
 
-- **Foto**: tutte 4032 × 2268 px (circa 9 megapixel, ~3,8 MB). Le foto dell'iPhone sono in
-  verticale (2268 × 4032), quelle del Samsung in orizzontale (4032 × 2268): 50 e 50 per tipo.
+- **Foto**: tutte 4032 × 2268 px (circa 9 megapixel, ~3,8 MB), 50 per telefono in ogni tipo.
+  Le foto dell'iPhone sono salvate in verticale (2268 × 4032) senza tag EXIF di orientamento.
+  Le foto del Samsung sono salvate in orizzontale (4032 × 2268) con EXIF orientation 6, cioè da
+  ruotare di 90° in senso orario per mostrarle (verificato su tutte le 1000 foto).
+  **Le annotazioni `doc_quad` sono riferite alla foto ruotata**: per le Samsung gli angoli vanno
+  convertiti nel riferimento del file salvato (`x_file = y`, `y_file = 2268 - 1 - x`).
+- **Angoli fuori dalla foto**: in 28 foto su 1000 almeno un angolo del `doc_quad` cade fuori
+  dall'inquadratura (il documento esce in parte dalla foto).
 - **Template**: una risoluzione fissa per tipo (tabella della sezione 3), da 929 × 580 (`est_id`)
   a 2167 × 1525 (`aze_passport`).
 
@@ -159,7 +165,7 @@ Percorsi relativi a `dati/raw/midv2020/`:
 
 | Cosa mostra | Foto | Template |
 |---|---|---|
-| Carta d'identità spagnola, luce naturale (Samsung, orizzontale) | `photo/images/esp_id/45.jpg` | `templates/images/esp_id/45.jpg` |
+| Carta d'identità spagnola, luce naturale (Samsung, salvata in orizzontale) | `photo/images/esp_id/45.jpg` | `templates/images/esp_id/45.jpg` |
 | Passaporto greco, tavolo sullo sfondo (iPhone, verticale) | `photo/images/grc_passport/52.jpg` | `templates/images/grc_passport/52.jpg` |
 | Distorsione prospettica (il ritaglio la corregge) | `photo/images/esp_id/03.jpg` | `templates/images/esp_id/03.jpg` |
 | Poca luce (degrado naturale) | `photo/images/esp_id/75.jpg` | `templates/images/esp_id/75.jpg` |

@@ -1,1 +1,1 @@
-"""Esegue l'esperimento e scrive in logs/ i CSV di tracing, risultati e riepilogo con csv-logger."""
+"""Esegue l'esperimento e scrive in DuckDB la configurazione dell'esecuzione (tabella esecuzioni) e le risposte del modello (tabella risultati)."""

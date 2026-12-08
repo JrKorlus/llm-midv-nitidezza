@@ -40,5 +40,6 @@ Tipi: `alb_id`, `aze_passport`, `esp_id`, `est_id`, `fin_id`, `grc_passport`,
 Il numero della foto indica telefono e condizioni di scatto (tabella in `readme.txt`):
 ad esempio 00-19 hanno distorsioni prospettiche e 70-89 poca luce.
 
-`dati/processed/` conterrà le immagini trattate (sfocate o segmentate), rigenerabili dal codice
-e anch'esse escluse da Git.
+`dati/processed/` contiene le foto segmentate (`segmentate/<id>.png`) e il database
+`esperimento.duckdb`, rigenerabili con `codice/main.py` ed esclusi da Git. Le immagini sfocate
+non si salvano: si calcolano al volo durante l'esperimento.
