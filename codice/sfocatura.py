@@ -31,6 +31,8 @@ def convolvi_lungo_asse(immagine: np.ndarray, nucleo: np.ndarray, asse: int) -> 
 
 def sfoca(immagine: np.ndarray, sigma: float) -> np.ndarray:
     """Sfocatura gaussiana di un'immagine uint8; con sigma = 0 restituisce l'immagine così com'è."""
+    if immagine.dtype != np.uint8:
+        raise TypeError(f"serve un'immagine uint8, non {immagine.dtype}")
     if sigma == 0:
         return immagine
     nucleo = nucleo_gaussiano(sigma)
@@ -41,6 +43,8 @@ def sfoca(immagine: np.ndarray, sigma: float) -> np.ndarray:
 
 def varianza_laplaciano(immagine: np.ndarray) -> float:
     """Indice di nitidezza: varianza del Laplaciano dell'immagine in scala di grigi (più alto = più nitida)."""
+    if immagine.dtype != np.uint8:
+        raise TypeError(f"serve un'immagine uint8, non {immagine.dtype}")
     grigio = immagine[..., :3].astype(np.float64) @ np.array([0.299, 0.587, 0.114])
     laplaciano = (grigio[:-2, 1:-1] + grigio[2:, 1:-1] + grigio[1:-1, :-2] + grigio[1:-1, 2:]
                   - 4 * grigio[1:-1, 1:-1])
