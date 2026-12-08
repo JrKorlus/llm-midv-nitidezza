@@ -10,8 +10,14 @@ import numpy as np
 
 
 def leggi_immagine(percorso: Path) -> np.ndarray:
-    """Carica un JPG come array (altezza, larghezza, 3) uint8 RGB, così come è salvato (senza rotazione EXIF)."""
-    return plt.imread(percorso)
+    """Carica un JPG o un PNG come array (altezza, larghezza, 3) uint8 RGB, così come è salvato (senza rotazione EXIF).
+
+    plt.imread legge i PNG come float32 da 0 a 1 con 4 canali (RGBA): li riporta a uint8 RGB.
+    """
+    immagine = plt.imread(percorso)
+    if immagine.dtype != np.uint8:
+        immagine = np.round(immagine * 255).astype(np.uint8)
+    return immagine[..., :3]
 
 
 def quad_nel_file(doc_quad: tuple[tuple[int, int], ...], altezza_file: int, ruotata: bool) -> tuple[tuple[int, int], ...]:
