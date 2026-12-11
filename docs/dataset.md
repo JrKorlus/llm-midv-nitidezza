@@ -46,7 +46,8 @@ segmentazione. Spostare le righe può rompere la catena.
 | `CARTELLA_ANNOTAZIONI_FOTO` | `…/photo/annotations` | JSON con `doc_quad` |
 | `CARTELLA_ANNOTAZIONI_TEMPLATE` | `…/templates/annotations` | JSON con i valori veri |
 | `CARTELLA_SEGMENTATE` | `dati/processed/segmentate` | dove vanno le foto segmentate |
-| `TIPI` | tupla dei 10 tipi | ordine fisso (alfabetico) → riproducibilità |
+| `TIPI` | tupla degli 8 tipi usati (dei 10 del dataset) | ordine fisso (alfabetico) → riproducibilità; esclusi `grc_passport` e `rus_internalpassport` (alfabeti non latini, vedi sotto) |
+| `FONTI` | `("template", "foto", "segmentata")` | le 3 fonti, nell'ordine in cui le dà `for fonte, immagine in documento` |
 | `CONDIZIONI` | tupla di `(range, condizione)` | condizione di scatto dal numero (readme MIDV-2020, senza telefono) |
 
 `CONDIZIONI`: 00-19 distorsione prospettica, 20-29 documenti di testo, 30-39 tastiera,
@@ -71,6 +72,8 @@ La `@dataclass` genera da sola `__init__`, la stampa leggibile (`__repr__`) e il
 | `leggi_doc_quad()` | i 4 angoli del documento nella foto | → `((298,1038), (1757,1145), …)` | cerca per `filename`, `zip(..., strict=True)` |
 | `leggi_dati()` | i valori veri dal template | → `DatiDocumento(...)` | dict comprehension `{field_name: value}`, `.get` per `number` mancante |
 | `leggi_immagine(fonte)` | l'immagine di una delle 3 fonti come array, sempre nella stessa forma | `"template"` / `"foto"` / `"segmentata"` → array `(A, L, 3)` `uint8` 0-255 | non è chiamato dall'`__init__`: si usa quando serve l'immagine (segmentazione, sfocatura, LLM); `ValueError` se la fonte è sconosciuta |
+
+| `__iter__()` | rende il documento iterabile: `for fonte, immagine in documento` | → generatore di `(fonte, array)` per le 3 `FONTI` | metodo speciale chiamato da `for`; `yield` → ogni immagine è letta solo quando il ciclo la chiede (in memoria una alla volta) |
 
 **`leggi_immagine`: perché ogni fonte ha il suo ramo**
 
@@ -151,6 +154,12 @@ Per misurarlo: `time.perf_counter()` (Modulo 2, slide NumPy) o il decoratore `@t
 - Dimensioni dei template: fisse per tipo (es. `alb_id` 2167×1360, `est_id` 929×580).
 - Formato colore dei template: CMYK per `alb_id`, `aze_passport`, `esp_id`, `est_id`, `fin_id`;
   RGB per gli altri 5 (letto con Pillow, `Image.open(...).mode`).
+
+## Decisioni prese
+- **Esclusi i tipi con alfabeto non latino** (`grc_passport` greco, `rus_internalpassport` cirillico):
+  il confronto esatto e la normalizzazione sono pensati per l'alfabeto latino. Nella prova del prompt
+  sui template 00 il greco veniva unito alla traslitterazione latina (`ΠΑΠΑΓΟΣ PAPAGO`) e nel russo il
+  patronimico finiva nel nome. Restano 8 tipi: con 8 documenti per tipo sono 64 (minimo della traccia: 60).
 
 ## Decisioni aperte
 - Cognome spagnolo: `surname_second` è salvato a parte in `DatiDocumento`; nel **confronto** con la

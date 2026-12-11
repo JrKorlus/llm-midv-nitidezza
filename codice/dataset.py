@@ -23,6 +23,7 @@
 # Foto segmentate: ancora da creare (andranno in dati/processed/segmentate/).
 
 import json
+from collections.abc import Iterator
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -43,12 +44,15 @@ TIPI: tuple[str, ...] = (
     "esp_id",
     "est_id",
     "fin_id",
-    "grc_passport",
+    # "grc_passport",          escluso: alfabeto non latino (greco)
     "lva_passport",
-    "rus_internalpassport",
+    # "rus_internalpassport",  escluso: alfabeto non latino (cirillico)
     "srb_passport",
     "svk_id",
 )
+
+# le 3 fonti di ogni documento, nell'ordine in cui le restituisce for fonte, immagine in documento
+FONTI: tuple[str, ...] = ("template", "foto", "segmentata")
 
 # condizione di scatto per numero della foto (tabella del readme di MIDV-2020, senza il telefono)
 CONDIZIONI: tuple[tuple[range, str], ...] = (
@@ -141,6 +145,11 @@ class Documento:
             # il PNG ha 4 canali (RGBA) e imread lo legge in float 0-1: lo riportiamo a uint8 0-255 come i JPG
             return (plt.imread(self.path_foto_segmentata)[..., :3] * 255).astype(np.uint8)
         raise ValueError(f"fonte sconosciuta: {fonte}")
+
+    def __iter__(self) -> Iterator[tuple[str, np.ndarray]]:
+        # for fonte, immagine in documento: una fonte alla volta, letta solo quando il ciclo la chiede
+        for fonte in FONTI:
+            yield fonte, self.leggi_immagine(fonte)
 
 
 def segmenta(documento: Documento) -> None:
