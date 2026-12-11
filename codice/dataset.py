@@ -67,6 +67,7 @@ CONDIZIONI: tuple[tuple[range, str], ...] = (
 class DatiDocumento:
     name: str
     surname: str
+    surname_second: str | None  # secondo cognome: c'è solo in esp_id
     number: str | None
     birth_date: str
 
@@ -122,20 +123,28 @@ class Documento:
                 campi = {regione["region_attributes"]["field_name"]: regione["region_attributes"].get("value")
                          for regione in voce["regions"]}
                 return DatiDocumento(name=campi["name"], surname=campi["surname"],
+                                     surname_second=campi.get("surname_second"),
                                      number=campi.get("number"), birth_date=campi["birth_date"])
         raise ValueError(f"dati non trovati per {self.path_template}")
+
+    def leggi_immagine(self, fonte: str) -> np.ndarray:
+        if fonte == "template":
+            return plt.imread(self.path_template)[..., :3]  # 5 template sono JPG CMYK: imread li dà in RGBA
+        if fonte == "foto":
+            foto = plt.imread(self.path_foto)
+            # metà delle foto (Samsung) è salvata in orizzontale con EXIF "ruota di 90°", che imread ignora:
+            # doc_quad è annotato sulla foto ruotata, quindi la ruotiamo noi (k=-1: senso orario)
+            if foto.shape[1] > foto.shape[0]:
+                foto = np.rot90(foto, k=-1)
+            return foto
+        if fonte == "segmentata":
+            # il PNG ha 4 canali (RGBA) e imread lo legge in float 0-1: lo riportiamo a uint8 0-255 come i JPG
+            return (plt.imread(self.path_foto_segmentata)[..., :3] * 255).astype(np.uint8)
+        raise ValueError(f"fonte sconosciuta: {fonte}")
 
 
 def segmenta(documento: Documento) -> None:
     """Ritaglia e raddrizza il documento nella foto con i 4 angoli di doc_quad e lo salva in PNG."""
-
-    def leggi_foto_dritta(path_foto: Path) -> np.ndarray:
-        foto = plt.imread(path_foto)
-        # metà delle foto (Samsung) è salvata in orizzontale con EXIF "ruota di 90°", che imread ignora:
-        # doc_quad è annotato sulla foto ruotata, quindi la ruotiamo noi (k=-1: senso orario)
-        if foto.shape[1] > foto.shape[0]:
-            foto = np.rot90(foto, k=-1)
-        return foto
 
     def dimensioni_template(path_template: Path) -> tuple[int, int]:
         altezza, larghezza = plt.imread(path_template).shape[:2]
@@ -167,7 +176,7 @@ def segmenta(documento: Documento) -> None:
         risultato[dentro] = foto[righe[dentro], colonne[dentro]]
         return risultato
 
-    foto = leggi_foto_dritta(documento.path_foto)
+    foto = documento.leggi_immagine("foto")
     altezza, larghezza = dimensioni_template(documento.path_template)
     # angoli del rettangolo nello stesso ordine di doc_quad: alto-sx, alto-dx, basso-dx, basso-sx
     angoli_rettangolo = [(0, 0), (larghezza - 1, 0), (larghezza - 1, altezza - 1), (0, altezza - 1)]

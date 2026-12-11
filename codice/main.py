@@ -5,9 +5,14 @@
 #       - foto
 #       - foto segmentate (andranno create)
 
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
+from pathlib import Path
+
+import duckdb
 
 from dataset import TIPI, Documento
+
+DATABASE = Path("dati/processed/esperimento2.duckdb")
 
 
 def elenca_documenti_automatico() -> Iterator[Documento]:
@@ -16,9 +21,12 @@ def elenca_documenti_automatico() -> Iterator[Documento]:
             yield Documento(tipo, numero)
 
 
-def scegli_documenti() -> Iterator[Documento]:
-    ...  # da implementare: solo i documenti scelti, stesso formato di elenca_documenti_automatico
+def scegli_documenti(scelti: Iterable[tuple[str, int]]) -> Iterator[Documento]:
+    # solo i documenti indicati a mano come (tipo, numero), per le prove
+    for tipo, numero in scelti:
+        yield Documento(tipo, numero)
 
 
-for documento in elenca_documenti_automatico():
-    print(documento.tipo, documento.numero, documento.condizione)
+with duckdb.connect(DATABASE) as connessione:
+    for documento in scegli_documenti([("alb_id", 8), ("alb_id", 12)]):
+        print(documento.tipo, documento.numero, documento.condizione)

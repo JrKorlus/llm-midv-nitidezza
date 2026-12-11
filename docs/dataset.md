@@ -57,7 +57,8 @@ segmentazione. Spostare le righe può rompere la catena.
 ## Classi e metodi
 
 ### `DatiDocumento` (`@dataclass`)
-I valori veri di un documento: `name`, `surname`, `number` (`str | None`), `birth_date`.
+I valori veri di un documento: `name`, `surname`, `surname_second` (`str | None`: secondo cognome,
+solo in `esp_id`), `number` (`str | None`), `birth_date`.
 La `@dataclass` genera da sola `__init__`, la stampa leggibile (`__repr__`) e il confronto `==`.
 
 ### `Documento`
@@ -69,6 +70,18 @@ La `@dataclass` genera da sola `__init__`, la stampa leggibile (`__repr__`) e il
 | `leggi_annotazioni(cartella, tipo)` | legge un JSON di annotazioni | → `dict` (tutto il file) | `@staticmethod` + `@lru_cache`: senza `self` la cache vale per tutti i documenti; `with open` |
 | `leggi_doc_quad()` | i 4 angoli del documento nella foto | → `((298,1038), (1757,1145), …)` | cerca per `filename`, `zip(..., strict=True)` |
 | `leggi_dati()` | i valori veri dal template | → `DatiDocumento(...)` | dict comprehension `{field_name: value}`, `.get` per `number` mancante |
+| `leggi_immagine(fonte)` | l'immagine di una delle 3 fonti come array, sempre nella stessa forma | `"template"` / `"foto"` / `"segmentata"` → array `(A, L, 3)` `uint8` 0-255 | non è chiamato dall'`__init__`: si usa quando serve l'immagine (segmentazione, sfocatura, LLM); `ValueError` se la fonte è sconosciuta |
+
+**`leggi_immagine`: perché ogni fonte ha il suo ramo**
+
+| Fonte | Problema del file | Soluzione |
+|---|---|---|
+| `"template"` | 5 tipi su 10 (`alb_id`, `aze_passport`, `esp_id`, `est_id`, `fin_id`) sono JPG **CMYK**: `plt.imread` li converte in RGBA (4 canali, alpha sempre 255) | `[..., :3]`: solo i primi 3 canali (slicing di base → **vista**) |
+| `"foto"` | le Samsung sono salvate in orizzontale con EXIF 6, che `plt.imread` ignora | se larghezza > altezza, `np.rot90(foto, k=-1)` (**vista**) |
+| `"segmentata"` | PNG salvato da `plt.imsave` in RGBA; `plt.imread` legge i PNG in `float32` 0-1 | `[..., :3]` e `(* 255).astype(np.uint8)` (broadcasting; `astype` → **copia**) |
+
+Stessa forma e stesso tipo per le 3 fonti servono a sfocatura e nitidezza: la conversione in grigio
+vuole 3 canali, e con valori 0-1 la varianza del Laplaciano sarebbe ~255² ≈ 65.000 volte più piccola.
 
 ### `segmenta(documento)` — funzione esterna (NumPy a mano, senza OpenCV)
 Ritaglia e raddrizza il documento nella foto con i 4 angoli di `doc_quad` e salva il PNG in
@@ -77,7 +90,7 @@ sono **sottofunzioni** definite dentro `segmenta`.
 
 ```
 segmenta(documento)
-  foto            ← leggi_foto_dritta(path_foto)           legge + ruota se sdraiata
+  foto            ← documento.leggi_immagine("foto")       legge + ruota se sdraiata
   altezza, larg.  ← dimensioni_template(path_template)     il risultato ha la forma del template
   angoli_rettangolo = (0,0), (L-1,0), (L-1,A-1), (0,A-1)    stesso ordine di doc_quad
   matrice         ← omografia(angoli_rettangolo, doc_quad)  CALCOLA la regola (4 punti → 3×3)
@@ -87,7 +100,6 @@ segmenta(documento)
 
 | Sottofunzione | Cosa fa | Input → output | Note / concetti |
 |---|---|---|---|
-| `leggi_foto_dritta(path_foto)` | legge la foto; se è più larga che alta la ruota di 90° in senso orario | → array `(4032, 2268, 3)` `uint8` | `plt.imread` ignora l'EXIF; `np.rot90(k=-1)` restituisce una **vista** |
 | `dimensioni_template(path_template)` | dimensioni del template | → `(1360, 2167)` per `alb_id` | `.shape[:2]` |
 | `omografia(da, a)` | matrice 3×3 che porta i 4 punti `da` nei 4 punti `a` | 4+4 punti → `ndarray (3, 3)` | 2 equazioni per coppia → sistema 8×8, `np.linalg.solve`, `np.append(h, 1).reshape(3, 3)` |
 | `raddrizza(foto, matrice, altezza, larghezza)` | per ogni pixel del risultato prende il colore nella foto | → array `(A, L, 3)` | `np.indices`, broadcasting, `np.rint` (vicino più prossimo), maschera `dentro`, fancy indexing; pixel fuori = nero |
@@ -100,7 +112,11 @@ pixel (≈ 2,9 milioni per `alb_id`). Tempo misurato: ~1,1-1,5 s a documento, le
 Per misurarlo: `time.perf_counter()` (Modulo 2, slide NumPy) o il decoratore `@timer` (Modulo 1).
 
 **Attenzione**
-- Il PNG è salvato da `plt.imsave` con **4 canali (RGBA)**: rileggendolo usare `[..., :3]`.
+- Il PNG è salvato da `plt.imsave` con **4 canali (RGBA)**: rileggerlo con `leggi_immagine("segmentata")`,
+  che toglie il quarto canale e lo riporta a `uint8`.
+- La lettura della foto (con la rotazione) era una sottofunzione `leggi_foto_dritta`: è diventata il ramo
+  `"foto"` di `Documento.leggi_immagine`, così la usano anche la sfocatura e l'LLM. Verificato: la
+  segmentata di `alb_id_12` rifatta con il nuovo codice è identica pixel per pixel alla precedente.
 - Il nome del file `<tipo>_<NN>.png` è costruito in **due posti** (`trova_o_crea_segmentata` e
   `segmenta`): vanno cambiati insieme.
 - Le sottofunzioni non sono raggiungibili da fuori: pytest può testare solo `segmenta` intera.
@@ -133,9 +149,12 @@ Per misurarlo: `time.perf_counter()` (Modulo 2, slide NumPy) o il decoratore `@t
 - Ordine degli angoli di `doc_quad`: 0 alto-sx, 1 alto-dx, 2 basso-dx, 3 basso-sx (senso orario).
   Figura: `docs/img/doc_quad_su_foto.png`.
 - Dimensioni dei template: fisse per tipo (es. `alb_id` 2167×1360, `est_id` 929×580).
+- Formato colore dei template: CMYK per `alb_id`, `aze_passport`, `esp_id`, `est_id`, `fin_id`;
+  RGB per gli altri 5 (letto con Pillow, `Image.open(...).mode`).
 
 ## Decisioni aperte
-- Cognome spagnolo (`surname` + `surname_second`): si gestisce nel **confronto** con la risposta dell'LLM.
+- Cognome spagnolo: `surname_second` è salvato a parte in `DatiDocumento`; nel **confronto** con la
+  risposta dell'LLM va unito a `surname` (`"CALERO" + " " + "CONDE"`).
 - `number` o `id_number` per i 6 tipi che li hanno entrambi.
 - Esclusione del riflesso (60-69): da fare nella scelta dei documenti (`scegli_documenti`).
 - Le 80 segmentate in `dati/processed/segmentate/` vengono dal codice vecchio (le nuove, per ora
