@@ -31,6 +31,8 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
+from cronometro import timer
+
 RADICE_MIDV = Path("dati/raw/midv2020")
 CARTELLA_FOTO = RADICE_MIDV / "photo" / "images"
 CARTELLA_TEMPLATE = RADICE_MIDV / "templates" / "images"
@@ -131,6 +133,7 @@ class Documento:
                                      number=campi.get("number"), birth_date=campi["birth_date"])
         raise ValueError(f"dati non trovati per {self.path_template}")
 
+    @timer
     def leggi_immagine(self, fonte: str) -> np.ndarray:
         if fonte == "template":
             return plt.imread(self.path_template)[..., :3]  # 5 template sono JPG CMYK: imread li dà in RGBA
@@ -152,6 +155,7 @@ class Documento:
             yield fonte, self.leggi_immagine(fonte)
 
 
+@timer
 def segmenta(documento: Documento) -> None:
     """Ritaglia e raddrizza il documento nella foto con i 4 angoli di doc_quad e lo salva in PNG."""
 
