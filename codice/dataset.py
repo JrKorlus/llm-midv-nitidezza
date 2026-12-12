@@ -61,7 +61,7 @@ CONDIZIONI: tuple[tuple[range, str], ...] = (
     (range(30, 40), "tastiera"),
     (range(40, 50), "luce naturale"),
     (range(50, 60), "tavolo"),
-    (range(60, 70), "riflesso"),  # da escludere: il riflesso copre il testo e si confonderebbe con la sfocatura
+    # 60-69 "riflesso" escluso: il riflesso copre il testo e si confonderebbe con la sfocatura
     (range(70, 90), "poca luce"),
     (range(90, 100), "stoffa"),
 )

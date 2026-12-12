@@ -1,26 +1,28 @@
-# Fase 1: preparazione lettura dati
-#   - apertura della cartella del progetto
-#   - preparazione delle 3 fonti che esamineremo:
-#       - foto template
-#       - foto
-#       - foto segmentate (andranno create)
-
 from collections.abc import Iterable, Iterator
-from pathlib import Path
+from datetime import datetime
 
 import duckdb
 import numpy as np
+from ollama import Client
 
-from dataset import TIPI, Documento
+from confronto import confronta, valori_veri
+from database import DATABASE, righe_risultato, salva_righe
+from dataset import CONDIZIONI, TIPI, Documento
+from llm import OLLAMA_HOST, interroga_llm
+from sfocatura import sfoca, varianza_laplaciano
 
-DATABASE = Path("dati/processed/esperimento2.duckdb")
-SIGMI: tuple[float, ...] = (0, 3, 6, 12)  # in pixel; ogni livello raddoppia il precedente
+SIGMI: tuple[float, ...] = (0, 6, 12)  # in pixel
 
 
-def elenca_documenti_automatico() -> Iterator[Documento]:
+def estrai_documenti(n_per_tipo: int = 8, seed: int = 42) -> Iterator[Documento]:
+    # estrazione casuale senza reinserimento, riproducibile (stesso seed -> stessi documenti);
+    # i numeri validi vengono da CONDIZIONI, che esclude già le foto con il riflesso
+    generatore = np.random.default_rng(seed)
+    numeri_validi = [numero for intervallo, _ in CONDIZIONI for numero in intervallo]
     for tipo in TIPI:
-        for numero in range(100):
-            yield Documento(tipo, numero)
+        estratti = generatore.choice(numeri_validi, size=n_per_tipo, replace=False)
+        for numero in sorted(estratti):
+            yield Documento(tipo, int(numero))
 
 
 def scegli_documenti(scelti: Iterable[tuple[str, int]]) -> Iterator[Documento]:
@@ -40,6 +42,20 @@ def scegli_tipologia_foto(documento: Documento, scelte: Iterable[str]) -> Iterat
         yield fonte, documento.leggi_immagine(fonte)
 
 
-with duckdb.connect(DATABASE) as connessione:
-    for documento in scegli_documenti([("alb_id", 8), ("alb_id", 12)]):
-        print(documento.tipo, documento.numero, documento.condizione)
+if __name__ == "__main__":
+    client = Client(host=OLLAMA_HOST, timeout=180)  # una volta sola, prima dei cicli
+    inizio = datetime.now()  # identifica la run: uguale in tutte le sue righe
+    with duckdb.connect(DATABASE) as connessione:  # aperto una volta per tutta la run, chiuso anche se si interrompe
+        for documento in estrai_documenti():
+            veri = valori_veri(documento)  # una volta per documento: uguali per tutte le sue varianti
+            righe = []  # le righe di questo documento: una per campo, per ogni fonte e σ
+            for fonte, immagine in tipologia_foto_automatiche(documento):
+                for sigma in SIGMI:
+                    sfocata = sfoca(immagine, sigma)
+                    nitidezza = varianza_laplaciano(sfocata)
+                    risultato = interroga_llm(client, sfocata)
+                    esiti = confronta(veri, risultato["lettura"])
+                    righe += righe_risultato(inizio, documento, fonte, sigma, nitidezza, veri, risultato, esiti)
+                    print(documento.tipo, documento.numero, fonte, sigma, round(nitidezza, 2),
+                          risultato["status"], esiti)
+            salva_righe(connessione, righe)  # un documento alla volta: se la run si ferma, si perde solo quello in corso

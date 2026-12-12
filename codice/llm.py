@@ -11,8 +11,8 @@ OLLAMA_HOST = "http://localhost:11434"
 MODELLO = "qwen3.5:4b"  # deve essere già scaricato in Ollama locale
 OPZIONI = {"temperature": 0, "seed": 42, "num_predict": 512, "num_ctx": 8192}
 
-# testo comune a tutti i prompt (contiene già l'istruzione sull'astensione)
-ISTRUZIONI_BASE = (
+# prompt di sistema (contiene l'istruzione sull'astensione)
+ISTRUZIONI = (
     "Leggi dall'immagine di un documento d'identità quattro campi: cognome (surname), "
     "nome (name), numero del documento (number) e data di nascita (birth_date). "
     "Trascrivi ogni valore esattamente come è scritto, con lo stesso alfabeto e lo stesso "
@@ -27,21 +27,6 @@ ISTRUZIONI_BASE = (
     "invece di indovinare."
 )
 
-# per ogni prompt: il messaggio system e, se c'è, un secondo messaggio user mandato DOPO l'immagine.
-# La nitidezza va dopo l'immagine: nel system o prima dell'immagine il modello la ignorava (prova su alb_id 08).
-# {nitidezza} viene sostituito a ogni chiamata con l'indice dell'immagine inviata (str.format)
-PROMPTS: dict[str, dict[str, str | None]] = {
-    "base_v1": {"system": ISTRUZIONI_BASE, "dopo_immagine": None},
-    "nitidezza_v1": {
-        "system": ISTRUZIONI_BASE,
-        "dopo_immagine": (
-            "Indice di nitidezza di questa immagine: {nitidezza:.2f} "
-            "(circa 3 o più = nitida, circa 0 = molto sfocata). "
-            "Se l'indice è inferiore a 1, restituisci null per tutti i campi."
-        ),
-    },
-}
-
 
 class RispostaDocumento(BaseModel):
     # extra="forbid" — vieta campi aggiuntivi, strict=True — impedisce conversioni automatiche
@@ -52,21 +37,18 @@ class RispostaDocumento(BaseModel):
     birth_date: str | None
 
 
-def interroga_llm(client: Client, immagine: np.ndarray, prompt_id: str, nitidezza: float) -> dict[str, Any]:
+def interroga_llm(client: Client, immagine: np.ndarray) -> dict[str, Any]:
     # l'immagine come file PNG in memoria: BytesIO è un file finto, niente scritture su disco
     buffer = io.BytesIO()
     plt.imsave(buffer, immagine, format="png")
-    prompt = PROMPTS[prompt_id]
     messaggi = [
-        {"role": "system", "content": prompt["system"]},
+        {"role": "system", "content": ISTRUZIONI},
         {"role": "user", "content": "Leggi i quattro campi di questo documento.",
          "images": [buffer.getvalue()]},
     ]
-    if prompt["dopo_immagine"] is not None:
-        messaggi.append({"role": "user", "content": prompt["dopo_immagine"].format(nitidezza=nitidezza)})
     # i messaggi da salvare, senza i bytes dell'immagine (qualche MB): solo ruolo e testo
     testi = [{"role": m["role"], "content": m["content"]} for m in messaggi]
-    risultato = {"prompt_id": prompt_id, "messaggi": testi, "status": "", "errore": "",
+    risultato = {"messaggi": testi, "status": "", "errore": "",
                  "risposta_grezza": "", "lettura": None, "token_input": None, "token_output": None,
                  "latenza_ms": None, "done_reason": None}
     fase = "llm"
