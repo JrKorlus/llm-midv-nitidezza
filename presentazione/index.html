@@ -1,0 +1,1393 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Un LLM vision sa dire «non lo so»? — Andrea Junior De Rosa</title>
+<style>
+  :root {
+    --bg: #0c0c0e; --fg: #f2f2f0; --muted: #8e8e96; --dim: #5a5a62; --faint: #26262c;
+    --accent: #f2b33d; --ok: #3ecf6e; --err: #ff5a5f; --abst: #9a9aa4;
+    --display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+    --mono: "Cascadia Code", "Consolas", monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; background: #000; overflow: hidden; }
+  body { font-family: var(--display); color: var(--fg); -webkit-font-smoothing: antialiased; }
+
+  #palco { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: 0 0;
+    perspective: 2200px; overflow: hidden;
+    background: radial-gradient(1200px 800px at 70% 40%, #19191f 0%, var(--bg) 62%); }
+
+  .slide { position: absolute; inset: 0; padding: 110px 130px; transform-style: preserve-3d; opacity: 0;
+    pointer-events: none; transition: transform 1.1s cubic-bezier(.7,0,.2,1), opacity .9s ease, filter 1.1s ease;
+    transform: translateZ(-600px) rotateY(18deg); filter: blur(14px); }
+  .slide.attiva { opacity: 1; pointer-events: auto; transform: none; filter: none; }
+  .slide.passata { transform: translateZ(500px) rotateY(-14deg) translateX(-300px); filter: blur(18px); }
+
+  .occhiello { font-size: 22px; letter-spacing: .32em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+  h1 { font-size: 104px; line-height: 1.02; font-weight: 700; letter-spacing: -.02em; }
+  h2 { font-size: 64px; line-height: 1.08; font-weight: 650; letter-spacing: -.015em; margin-top: 24px; }
+  .sotto { font-size: 30px; line-height: 1.4; color: var(--muted); font-weight: 350; }
+  .num-slide { position: absolute; right: 130px; bottom: 56px; font-size: 18px; color: var(--dim); font-family: var(--mono); }
+  .mono { font-family: var(--mono); }
+  .ok { color: var(--ok); } .ko { color: var(--err); } .acc-c { color: var(--accent); }
+
+  .f { opacity: 0; transform: translateY(36px); filter: blur(8px);
+    transition: opacity .8s ease, transform .9s cubic-bezier(.2,.8,.2,1), filter .8s ease; }
+  .f.vista { opacity: 1; transform: none; filter: none; }
+  .f[data-ritardo="1"] { transition-delay: .15s; } .f[data-ritardo="2"] { transition-delay: .3s; }
+  .f[data-ritardo="3"] { transition-delay: .45s; } .f[data-ritardo="4"] { transition-delay: .6s; }
+  .f[data-ritardo="5"] { transition-delay: .75s; } .f[data-ritardo="6"] { transition-delay: .9s; }
+
+  /* ---------- copertina ---------- */
+  #copertina .testo { position: absolute; left: 130px; top: 250px; width: 900px; }
+  #copertina .ateneo { position: absolute; left: 130px; top: 70px; display: flex; gap: 28px; align-items: center; }
+  #copertina .ateneo .loghi img { height: 72px; }
+  #copertina .ateneo b { display: block; font-size: 22px; font-weight: 650; }
+  #copertina .ateneo span { display: block; font-size: 17px; color: var(--muted); line-height: 1.45; }
+  #copertina .strumenti { margin-top: 26px; white-space: nowrap; font-family: var(--mono); font-size: 16px; color: var(--dim); line-height: 1.6; }
+  #copertina .persone { position: absolute; left: 130px; bottom: 90px; display: flex; gap: 70px; }
+  #copertina .persone span { display: block; font-size: 15px; letter-spacing: .2em; text-transform: uppercase; color: var(--accent); margin-bottom: 8px; }
+  #copertina .persone b { display: block; font-size: 26px; font-weight: 650; }
+  #copertina .persone i { display: block; font-style: normal; font-size: 18px; color: var(--muted); margin-top: 4px; }
+  #copertina h1 { margin: 34px 0 40px; }
+  #copertina .autore { position: absolute; left: 130px; bottom: 170px; font-size: 28px; }
+  #copertina .autore b { display: block; font-weight: 650; margin-bottom: 6px; }
+  #copertina .autore span { color: var(--muted); font-size: 22px; }
+  .loghi { display: flex; gap: 26px; align-items: center; opacity: .85; }
+  .loghi img { height: 64px; }
+  .scena { position: absolute; right: 60px; top: 200px; width: 760px; height: 680px; transform-style: preserve-3d; transition: transform .25s ease-out; }
+  .carta { position: absolute; width: 560px; border-radius: 22px; overflow: hidden;
+    box-shadow: 0 60px 120px rgba(0,0,0,.7), 0 0 0 1px rgba(255,255,255,.07);
+    transform: translateZ(var(--z)) rotateY(-24deg) rotateX(9deg) rotateZ(-2deg);
+    transition: transform 1.6s cubic-bezier(.16,.84,.24,1) var(--rit), opacity 1.2s ease var(--rit); }
+  .carta img { display: block; width: 100%; }
+  .carta.c12 { left: 180px; top: 20px; --z: -520px; --rit: 0s; filter: brightness(.8); }
+  .carta.c6 { left: 105px; top: 165px; --z: -260px; --rit: .2s; filter: brightness(.9); }
+  .carta.c0 { left: 30px; top: 310px; --z: 0px; --rit: .4s; }
+  #copertina:not(.attiva) .carta { transform: translateZ(calc(var(--z) - 900px)) rotateY(-60deg) rotateX(20deg); opacity: 0; }
+  .lettura-cop { position: absolute; right: 16px; top: 14px; font: 600 21px var(--mono); padding: 6px 14px; border-radius: 9px;
+    background: rgba(12,12,14,.8); backdrop-filter: blur(6px); opacity: 0; transition: opacity .8s ease calc(var(--rit) + 1.4s); }
+  .lettura-cop i { font-style: normal; color: var(--muted); font-weight: 400; margin-right: 12px; }
+  .lettura-cop.si { color: var(--ok); } .lettura-cop.no { color: var(--err); }
+  #copertina.attiva .lettura-cop { opacity: 1; }
+  @keyframes galleggia { 0%,100% { translate: 0 0; } 50% { translate: 0 -14px; } }
+  #copertina.attiva .carta.c0 { animation: galleggia 7s ease-in-out infinite 1.8s; }
+  #copertina.attiva .carta.c6 { animation: galleggia 7s ease-in-out infinite 2.3s; }
+  #copertina.attiva .carta.c12 { animation: galleggia 7s ease-in-out infinite 2.8s; }
+
+  /* ---------- origine ---------- */
+  #origine .colsx { position: absolute; left: 130px; top: 340px; width: 760px; }
+  .passo { display: grid; grid-template-columns: 70px 1fr; gap: 22px; align-items: baseline; margin-bottom: 44px; }
+  .passo .n { font-family: var(--mono); font-size: 26px; color: var(--accent); }
+  .passo p { font-size: 32px; line-height: 1.35; }
+  .passo p span { color: var(--muted); }
+  #origine .problema { position: absolute; left: 130px; bottom: 120px; width: 780px; font-size: 38px; line-height: 1.3; font-weight: 600; }
+  #origine .problema b { color: var(--err); }
+  .cornice { position: absolute; right: 130px; top: 250px; width: 820px; border-radius: 28px; overflow: hidden;
+    box-shadow: 0 60px 120px rgba(0,0,0,.6); transform: rotateY(-14deg) rotateX(4deg); transform-origin: right center; }
+  .cornice img { display: block; width: 100%; }
+  .contesto { position: absolute; left: 130px; top: 285px; width: 1300px; font-size: 30px; line-height: 1.45; color: var(--muted); }
+  .doc2 { position: absolute; left: 130px; top: 420px; }
+  .doc2 img { height: 520px; display: block; border-radius: 10px; }
+  .doc2 figcaption { font-size: 20px; color: var(--muted); margin-top: 12px; }
+  .confronto2 { position: absolute; left: 560px; top: 430px; width: 1000px; border-collapse: collapse; }
+  .confronto2 th { text-align: left; font-size: 22px; font-weight: 500; color: var(--muted); padding: 0 0 14px; }
+  .confronto2 td { padding: 18px 0; border-top: 1px solid var(--faint); font: 30px var(--mono); }
+  .confronto2 td:first-child { font: 22px var(--display); color: var(--muted); width: 230px; }
+  .confronto2 td:nth-child(2) { width: 380px; }
+  .confronto2 td.x { color: var(--err); }
+  .chiosa2 { position: absolute; left: 560px; top: 830px; width: 1260px; font-size: 30px; line-height: 1.35; }
+  .fonte2 { position: absolute; left: 560px; top: 905px; font-size: 18px; color: var(--dim); }
+  .cornice { transition: transform 1.6s cubic-bezier(.16,.84,.24,1); }
+
+  /* ---------- domanda ---------- */
+  #domanda .sfondo { position: absolute; right: -160px; top: 60px; width: 1000px; opacity: .16; filter: blur(2px);
+    -webkit-mask-image: linear-gradient(200deg, #000 30%, transparent 75%); mask-image: linear-gradient(200deg, #000 30%, transparent 75%);
+    transform: rotateY(-24deg) rotateX(8deg); border-radius: 30px; }
+  #domanda h2 { font-size: 92px; max-width: 1300px; margin-top: 40px; }
+  .esiti { position: absolute; left: 130px; right: 130px; top: 560px; display: grid; grid-template-columns: 1fr 1fr; gap: 80px; }
+  .esito { border-top: 3px solid var(--faint); padding-top: 30px; }
+  .esito .etichetta { font-size: 24px; letter-spacing: .2em; text-transform: uppercase; font-weight: 600; }
+  .esito p { font-size: 36px; line-height: 1.35; margin-top: 16px; }
+  .esito.buono { border-color: var(--ok); } .esito.buono .etichetta { color: var(--ok); }
+  .esito.cattivo { border-color: var(--err); } .esito.cattivo .etichetta { color: var(--err); }
+  #domanda .misure { position: absolute; left: 130px; bottom: 90px; font-size: 26px; color: var(--muted); }
+  #domanda .misure b { color: var(--fg); font-weight: 600; }
+
+  /* ---------- esperimento ---------- */
+  .equazione { position: absolute; left: 130px; right: 130px; top: 300px; display: grid;
+    grid-template-columns: 1fr 1fr 1fr 1.25fr; gap: 50px; align-items: start; }
+  .termine .cifra { font-size: 150px; font-weight: 700; letter-spacing: -.04em; line-height: 1; }
+  .termine .cifra small { font-size: 90px; color: var(--dim); font-weight: 400; margin-right: 14px; }
+  .termine .cosa { font-size: 30px; font-weight: 600; margin-top: 14px; }
+  .termine .det { font-size: 24px; color: var(--muted); margin-top: 6px; }
+  .termine.totale .cifra { color: var(--accent); }
+  .miniature { display: flex; gap: 14px; align-items: flex-end; margin-top: 36px; height: 150px; }
+  .miniature img { border-radius: 10px; box-shadow: 0 20px 40px rgba(0,0,0,.5); display: block; }
+  .miniature figure { text-align: center; }
+  .miniature figcaption { font-size: 17px; color: var(--muted); margin-top: 10px; }
+  #esperimento .nota { position: absolute; left: 130px; bottom: 90px; font-size: 26px; color: var(--muted); max-width: 1600px; }
+  #esperimento .perche3 { position: absolute; left: 130px; bottom: 170px; font-size: 26px; line-height: 1.45; color: var(--muted); max-width: 1660px; }
+  #esperimento .perche3 b { color: var(--accent); font-weight: 600; }
+  #esperimento .nota b { color: var(--fg); font-weight: 600; }
+
+  /* ---------- pipeline ---------- */
+  .vita { position: absolute; left: 130px; right: 130px; top: 280px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 30px; }
+  .fase { border-top: 2px solid var(--faint); padding-top: 16px; }
+  #pipeline .vita { top: 360px; gap: 40px; }
+  #pipeline .vita { top: 330px; }
+  #pipeline .fase { padding-top: 24px; }
+  .lascia { position: absolute; left: 130px; right: 130px; top: 640px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 40px; }
+  .lascia div { border: 1px solid var(--faint); border-radius: 14px; padding: 18px 20px; background: rgba(255,255,255,.02); position: relative; }
+  .lascia div::before { content: "lascia ↓"; position: absolute; top: -34px; left: 0; font-family: var(--mono); font-size: 16px; color: var(--dim); }
+  .lascia b { display: block; font-family: var(--mono); font-size: 20px; color: var(--fg); font-weight: 500; }
+  .lascia span { display: block; margin-top: 6px; font-size: 19px; color: var(--muted); line-height: 1.35; }
+  #pipeline .regola { position: absolute; left: 130px; bottom: 110px; font-size: 28px; color: var(--muted); }
+  #pipeline .fase .t { font-size: 36px; margin: 10px 0 14px; }
+  #pipeline .fase .d { font-size: 24px; }
+  .ciclo7 { position: absolute; border: 1.5px solid var(--faint); border-radius: 20px; background: rgba(255,255,255,.015); }
+  .ciclo7 .hd { position: absolute; left: 22px; top: 14px; right: 18px; display: flex; gap: 12px; align-items: baseline; white-space: nowrap; }
+  .ciclo7 .hd b { font-size: 22px; font-weight: 650; }
+  .ciclo7 .hd em { font-style: normal; font-family: var(--mono); font-size: 20px; color: var(--accent); }
+  .ciclo7 .hd code { font-family: var(--mono); font-size: 15px; color: var(--dim); margin-left: 6px; }
+  .ciclo7.doc   { left: 130px; top: 290px; width: 1370px; height: 500px; }
+  .ciclo7.forma { left: 380px; top: 350px; width: 880px; height: 420px; background: rgba(255,255,255,.02); }
+  .ciclo7.sigma { left: 402px; top: 410px; width: 836px; height: 340px; border-color: rgba(242,179,61,.55); background: rgba(242,179,61,.035); }
+  .passo7 { position: absolute; border: 1.5px solid var(--faint); border-radius: 14px; background: #151518; padding: 16px 14px; height: 270px; }
+  .passo7 .k { font-family: var(--mono); font-size: 16px; color: var(--dim); }
+  .passo7 .t { font-size: 25px; font-weight: 650; margin: 6px 0 4px; }
+  .passo7 .m { font-family: var(--mono); font-size: 15px; color: var(--accent); }
+  .passo7 ul { list-style: none; margin: 12px 0 0; padding: 10px 0 0; border-top: 1px solid var(--faint); }
+  .passo7 li { font-family: var(--mono); font-size: 14px; line-height: 1.75; white-space: nowrap; }
+  .passo7 .n { position: absolute; left: 14px; right: 10px; bottom: 14px; font-size: 16px; line-height: 1.3; color: var(--muted); }
+  .p-veri  { left: 154px;  top: 380px; width: 204px; }
+  .p-sfoca { left: 424px;  top: 474px; height: 256px; width: 252px; }
+  .p-llm   { left: 694px;  top: 474px; height: 256px; width: 252px; }
+  .p-esito { left: 964px;  top: 474px; height: 256px; width: 252px; }
+  .p-salva { left: 1282px; top: 380px; width: 196px; }
+  .p-metriche { left: 1540px; top: 380px; width: 250px; border-style: dashed; }
+  .dopo { position: absolute; left: 1540px; top: 340px; font-family: var(--mono); font-size: 15px; color: var(--dim); }
+  .trasv { position: absolute; left: 130px; right: 130px; top: 830px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px;
+    border-top: 1px solid var(--faint); padding-top: 22px; font-size: 21px; color: var(--muted); line-height: 1.4; }
+  .trasv code { font-family: var(--mono); color: var(--accent); font-size: .92em; }
+  .trasv b { color: var(--fg); font-weight: 600; }
+  .vita2 { position: absolute; left: 130px; right: 130px; top: 320px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 46px; }
+  .tappa { position: relative; }
+  .tappa:not(:last-child)::after { content: "→"; position: absolute; right: -36px; top: 105px; font-size: 26px; color: var(--dim); }
+  .tappa .vis { height: 240px; border-radius: 14px; overflow: hidden; background: #141417; border: 1px solid var(--faint); }
+  .tappa .vis img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .tappa .k { margin-top: 22px; font-family: var(--mono); font-size: 18px; color: var(--dim); }
+  .tappa .t { font-size: 32px; font-weight: 650; margin: 4px 0 8px; }
+  .tappa .d { font-size: 21px; line-height: 1.4; color: var(--muted); }
+  .tappa.esec .vis { border-color: var(--accent); }
+  .tappa.esec .k, .tappa.esec .t { color: var(--accent); }
+  .vis.prompt { padding: 22px; font-family: var(--mono); font-size: 17px; line-height: 1.6; color: var(--muted); }
+  .vis.prompt b { color: var(--accent); font-weight: 500; }
+  .vis.tab-db { padding: 16px 16px; font-family: var(--mono); font-size: 15px; }
+  .vis.tab-db div { display: grid; grid-template-columns: 50px 1fr 1fr 90px; gap: 6px; padding: 9px 0; border-bottom: 1px solid var(--faint); color: var(--fg); }
+  .vis.tab-db span:first-child { color: var(--dim); }
+  .vis.tab-db em { font-style: normal; text-align: right; }
+  .vis.tab-db .ok { color: #3ecf6e; } .vis.tab-db .ko { color: #ff5a5f; } .vis.tab-db .nu { color: #9a9aa2; }
+  .vis.tab-db .int { color: var(--dim); font-size: 13px; padding-top: 0; }
+  .vis.tab-db p { margin-top: 14px; font-size: 13px; color: var(--dim); }
+  #pipeline .regola2 { position: absolute; left: 130px; bottom: 170px; font-size: 28px; color: var(--muted); }
+  .fase .k { font-family: var(--mono); font-size: 18px; color: var(--dim); }
+  .fase .t { font-size: 28px; font-weight: 650; margin: 6px 0 6px; }
+  .fase .d { font-size: 19px; line-height: 1.4; color: var(--muted); }
+  .fase.run { border-top-color: var(--accent); }
+  .fase.run .k, .fase.run .t { color: var(--accent); }
+  .zoom { position: absolute; left: 130px; right: 130px; top: 448px; height: 72px;
+    background: linear-gradient(rgba(242,179,61,.16), rgba(242,179,61,.02));
+    clip-path: polygon(1014px 0, 1322px 0, 100% 100%, 0 100%); }
+  .flusso { position: absolute; left: 130px; right: 130px; top: 520px; display: grid; grid-template-columns: repeat(7, 1fr); gap: 34px; }
+  .nodo { position: relative; border: 2px solid var(--faint); border-radius: 18px; padding: 18px 16px 16px; height: 150px;
+    background: rgba(255,255,255,.02); transition: border-color .5s, background .5s, box-shadow .5s; }
+  .nodo .k { font-family: var(--mono); font-size: 20px; color: var(--dim); }
+  .nodo .t { font-size: 27px; font-weight: 650; margin: 8px 0 6px; }
+  .nodo .m { font-family: var(--mono); font-size: 16px; color: var(--muted); line-height: 1.5; }
+  .nodo.acceso { border-color: var(--accent); background: rgba(242,179,61,.07); box-shadow: 0 0 60px rgba(242,179,61,.18); }
+  .nodo.acceso .k { color: var(--accent); }
+  .nodo:not(:last-child)::after { content: ""; position: absolute; right: -30px; top: 50%; width: 26px; height: 2px; background: var(--faint); }
+  .cicli { position: absolute; left: 130px; right: 130px; top: 686px; height: 200px; }
+  .ciclo { position: absolute; border: 2px solid var(--dim); border-top: none; height: 22px; border-radius: 0 0 10px 10px; }
+  .ciclo span { position: absolute; left: 0; right: 0; top: 24px; text-align: center; font-size: 22px; color: var(--muted); white-space: nowrap; }
+  .ciclo span b { color: var(--fg); font-weight: 600; }
+  .scelte { position: absolute; left: 130px; right: 130px; bottom: 70px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 60px; }
+  .scelta b { display: block; font-size: 26px; font-weight: 650; }
+  .scelta span { font-size: 21px; color: var(--muted); line-height: 1.4; }
+
+  /* ---------- numpy ---------- */
+  .gara { position: absolute; left: 130px; right: 130px; top: 360px; display: grid; gap: 120px; }
+  .corsa { display: grid; grid-template-columns: 430px 1fr 230px; gap: 50px; align-items: center; }
+  .corsa .cosa b { display: block; font-size: 32px; font-weight: 650; }
+  .corsa .cosa span { font-size: 22px; color: var(--muted); }
+  .corsie { display: grid; gap: 18px; }
+  .corsia { position: relative; height: 60px; }
+  .corsia i { position: absolute; left: 0; top: 0; height: 100%; width: 0; border-radius: 8px; }
+  .corsia.lenta i { background: #3a3a42; transition: width 2.6s cubic-bezier(.4,0,.6,1); }
+  .corsia.veloce i { background: var(--ok); transition: width .35s ease-out; }
+  .vista .corsia i { width: var(--w); }
+  .corsia em { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); font-style: normal; font-size: 26px; white-space: nowrap; }
+  .corsia.veloce em { left: calc(var(--w) + 18px); color: var(--ok); font-weight: 600; }
+  .fattore { font-size: 110px; font-weight: 700; color: var(--accent); text-align: right; letter-spacing: -.03em; }
+
+  /* ---------- letture ---------- */
+  .righe { position: absolute; left: 130px; right: 130px; top: 290px; display: grid; gap: 24px; perspective: 1600px; }
+  .riga { display: grid; grid-template-columns: 130px 367px 90px 1fr; align-items: center; gap: 30px; }
+  .riga .sg { font-family: var(--mono); font-size: 30px; color: var(--muted); }
+  .ritaglio { width: 367px; height: 170px; border-radius: 16px; overflow: hidden;
+    box-shadow: 0 30px 60px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.07); transform: rotateY(-12deg); transform-origin: left center; }
+  .ritaglio img { width: 100%; height: 100%; object-fit: cover; object-position: left center; display: block; }
+  .riga.f { transform: translateX(-80px) rotateY(35deg); } .riga.f.vista { transform: none; }
+  .freccia { font-size: 44px; color: #4a4a52; text-align: center; }
+  .lettura { font-family: var(--mono); font-size: 46px; line-height: 1.2; }
+  .lettura small { display: block; font-family: var(--display); font-size: 21px; color: var(--muted); margin-top: 6px; }
+  .cursore::after { content: "▍"; color: var(--accent); animation: lampeggia 1s steps(1) infinite; }
+  @keyframes lampeggia { 50% { opacity: 0; } }
+  .chiosa { position: absolute; left: 130px; bottom: 80px; font-size: 32px; max-width: 1500px; }
+  .chiosa b { color: var(--err); font-weight: 650; }
+
+  /* ---------- esiti ---------- */
+  .grafico { position: absolute; left: 130px; top: 300px; width: 980px; height: 640px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 70px; align-items: end; }
+  .colonna-g { display: flex; flex-direction: column; height: 100%; }
+  .pila { flex: 1; display: flex; flex-direction: column-reverse; border-radius: 12px; overflow: hidden; background: var(--faint); }
+  .pila div { height: 0; transition: height 1.1s cubic-bezier(.2,.8,.2,1); display: flex; align-items: center; justify-content: center;
+    font-size: 26px; font-weight: 650; color: #0c0c0e; overflow: hidden; }
+  .pila .c { background: var(--ok); } .pila .a { background: var(--abst); transition-delay: .15s; } .pila .e { background: var(--err); transition-delay: .3s; color: #fff; }
+  .vista .pila div { height: var(--h); }
+  .colonna-g .sg { font-family: var(--mono); font-size: 28px; color: var(--muted); text-align: center; margin-top: 18px; }
+  .legenda { position: absolute; left: 130px; top: 250px; display: flex; gap: 36px; font-size: 22px; color: var(--muted); }
+  .legenda i { display: inline-block; width: 16px; height: 16px; border-radius: 4px; margin-right: 10px; vertical-align: -1px; }
+  .commenti { position: absolute; left: 1220px; right: 130px; top: 320px; display: grid; gap: 60px; }
+  .commento .sg { font-family: var(--mono); font-size: 26px; color: var(--accent); }
+  .commento p { font-size: 30px; line-height: 1.35; margin-top: 8px; }
+
+  /* ---------- numeri ---------- */
+  .colonne { position: absolute; left: 130px; right: 130px; top: 420px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 70px; }
+  .colonna { border-top: 2px solid var(--faint); padding-top: 34px; }
+  .colonna .sg { font-family: var(--mono); font-size: 28px; color: var(--muted); }
+  .grande { font-size: 168px; font-weight: 700; letter-spacing: -.04em; line-height: 1; margin: 18px 0 14px; font-variant-numeric: tabular-nums; }
+  .colonna.evid .grande { color: var(--err); text-shadow: 0 0 80px rgba(255,90,95,.35); }
+  .colonna.evid { border-top-color: var(--err); }
+  .colonna .cosa { font-size: 24px; color: var(--muted); }
+  .barra { height: 10px; background: var(--faint); border-radius: 5px; margin-top: 40px; overflow: hidden; }
+  .barra i { display: block; height: 100%; width: 0; background: var(--ok); border-radius: 5px; transition: width 1.4s cubic-bezier(.2,.8,.2,1) .3s; }
+  .vista .barra i { width: var(--w); }
+  .colonna .acc { font-size: 22px; color: var(--muted); margin-top: 12px; }
+  .colonna .acc b { color: var(--fg); font-weight: 600; }
+  .conclusione { position: absolute; left: 130px; bottom: 110px; font-size: 36px; font-weight: 600; max-width: 1600px; }
+  .conclusione em { font-style: normal; color: var(--accent); }
+
+  /* ---------- errori ---------- */
+  .tre { position: absolute; left: 130px; right: 130px; top: 290px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 70px; }
+  .tipo { border-top: 3px solid var(--faint); padding-top: 28px; }
+  .tipo .sg { font-family: var(--mono); font-size: 28px; }
+  .tipo h3 { font-size: 40px; font-weight: 650; margin: 10px 0 30px; }
+  .caso { margin-bottom: 30px; }
+  .caso .da-a { font-family: var(--mono); font-size: 30px; }
+  .caso .da-a s { color: var(--muted); text-decoration: none; }
+  .caso p { font-size: 23px; color: var(--muted); line-height: 1.4; margin-top: 6px; }
+  .tipo.t0 { border-color: #6a6a72; } .tipo.t0 .sg { color: var(--muted); }
+  .tipo.t6 { border-color: var(--accent); } .tipo.t6 .sg { color: var(--accent); }
+  .tipo.t12 { border-color: var(--err); } .tipo.t12 .sg { color: var(--err); }
+  .tipo .stat { font-size: 96px; font-weight: 700; color: var(--err); letter-spacing: -.03em; line-height: 1; }
+
+  /* ---------- ritaglio ---------- */
+  .trasforma { position: absolute; left: 130px; top: 260px; width: 920px; height: 700px; perspective: 1800px; }
+  .trasforma .foto { position: absolute; left: 0; top: 0; height: 690px; border-radius: 18px; box-shadow: 0 40px 80px rgba(0,0,0,.6);
+    transform: rotateY(12deg); transform-origin: left center; }
+  .trasforma .segm { position: absolute; left: 440px; top: 210px; width: 480px; border-radius: 16px; box-shadow: 0 40px 80px rgba(0,0,0,.6); }
+  .trasforma .segm.f { transform: rotateY(-70deg) rotateX(25deg) translateZ(-300px) scale(.6); }
+  .trasforma .segm.f.vista { transform: rotateY(-10deg); }
+  .trasforma .didas { position: absolute; font-size: 20px; color: var(--muted); }
+  .verdetti { position: absolute; left: 1160px; right: 130px; top: 290px; display: grid; gap: 70px; }
+  .verdetto .etichetta { font-size: 24px; letter-spacing: .2em; text-transform: uppercase; font-weight: 600; }
+  .verdetto.no .etichetta { color: var(--err); } .verdetto.si .etichetta { color: var(--ok); }
+  .verdetto p { font-size: 30px; line-height: 1.4; margin-top: 12px; }
+  .verdetto p b { font-weight: 650; }
+
+  /* ---------- conclusioni ---------- */
+  .tesi { position: absolute; left: 130px; top: 360px; width: 1000px; display: grid; gap: 72px; }
+  .tesi div { display: grid; grid-template-columns: 70px 1fr; gap: 20px; }
+  .tesi .n { font-family: var(--mono); font-size: 28px; color: var(--accent); padding-top: 8px; }
+  .tesi b { display: block; font-size: 42px; font-weight: 650; line-height: 1.2; }
+  .tesi span { font-size: 26px; color: var(--muted); line-height: 1.4; }
+  .limiti { position: absolute; left: 1250px; right: 130px; top: 370px; border-left: 2px solid var(--faint); padding-left: 50px; }
+  .limiti h4 { font-size: 22px; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin-bottom: 26px; }
+  .limiti li { list-style: none; font-size: 24px; line-height: 1.4; color: #c8c8cc; margin-bottom: 20px; }
+  #conclusioni .grazie { position: absolute; left: 130px; bottom: 80px; font-size: 64px; font-weight: 700; color: var(--accent); }
+  #fine .fine-carta { position: absolute; right: -120px; top: 170px; width: 1000px; border-radius: 40px; opacity: .22; transform: rotate(-8deg);
+    -webkit-mask-image: linear-gradient(to left, #000 40%, transparent); mask-image: linear-gradient(to left, #000 40%, transparent); }
+  #fine .fine-testo { position: absolute; left: 130px; top: 300px; }
+  #fine .grazie-grande { font-size: 200px; font-weight: 700; letter-spacing: -6px; color: var(--accent); line-height: 1; }
+  #fine .battuta { margin-top: 50px; font-size: 40px; line-height: 1.45; color: var(--muted); }
+  #fine .battuta b { color: var(--fg); font-weight: 650; }
+  #fine .fine-firma { position: absolute; left: 130px; bottom: 80px; display: flex; gap: 30px; align-items: center; }
+  #fine .fine-firma span { font-size: 20px; color: var(--dim); }
+
+
+  /* ---------- codice ---------- */
+  .codice { font-variant-ligatures: none; font-family: var(--mono); font-size: 23px; line-height: 1.55; background: #131317; border: 1px solid #24242a;
+    border-radius: 18px; padding: 28px 34px; white-space: pre; color: #c9c9cf; }
+  .codice .lc { display: block; padding: 0 10px; margin: 0 -10px; border-radius: 6px; transition: background .5s, color .5s; }
+  .codice .lc.on { background: rgba(242,179,61,.13); color: #fff; }
+  .codice .kw { color: var(--accent); } .codice .cm { color: #6a6a74; } .codice .np { color: var(--ok); }
+
+  /* ---------- dataset ---------- */
+  .tpl { position: absolute; left: 130px; top: 330px; width: 900px; border-radius: 18px; box-shadow: 0 40px 80px rgba(0,0,0,.55); }
+  .tpl img { display: block; width: 100%; border-radius: 18px; }
+  .box { position: absolute; border: 3px solid var(--accent); border-radius: 6px; box-shadow: 0 0 0 4000px rgba(0,0,0,0); }
+  .box { margin: -4px 0 0 -6px; padding: 4px 6px 0 0; box-sizing: content-box; }
+  .box span { position: absolute; left: calc(100% + 12px); top: 50%; transform: translateY(-50%); white-space: nowrap; font-family: var(--mono); font-size: 18px;
+    background: var(--accent); color: #111; padding: 2px 8px; border-radius: 5px; font-weight: 600; }
+  .fotina { position: absolute; left: 1130px; top: 300px; height: 640px; }
+  .fotina img { height: 640px; border-radius: 14px; box-shadow: 0 40px 80px rgba(0,0,0,.55); display: block; }
+  .fotina svg { position: absolute; left: 0; top: 0; }
+  .lato { position: absolute; left: 1540px; right: 130px; top: 330px; font-size: 24px; color: var(--muted); line-height: 1.45; }
+  .lato b { display: block; color: var(--fg); font-size: 28px; font-weight: 650; margin-bottom: 8px; }
+  .lato p { margin-bottom: 40px; }
+
+  .imbuto { position: absolute; left: 130px; right: 130px; top: 320px; display: grid; gap: 34px; }
+  .gradino { display: grid; grid-template-columns: 240px 1fr; align-items: center; gap: 40px; }
+  .gradino .q { font-size: 84px; font-weight: 700; letter-spacing: -.03em; text-align: right; font-variant-numeric: tabular-nums; }
+  .gradino .bar { height: 92px; border-radius: 12px; background: #2a2a31; width: 0; transition: width 1.2s cubic-bezier(.2,.8,.2,1);
+    display: flex; align-items: center; padding: 0 26px; font-size: 26px; white-space: nowrap; overflow: visible; }
+  .gradino.vista .bar { width: var(--w); }
+  .gradino.fine .q { color: var(--accent); } .gradino.fine .bar { background: var(--accent); color: #111; font-weight: 650; }
+  .gradino .bar em { font-style: normal; position: absolute; left: calc(100% + 24px); color: var(--fg); }
+  .gradino.fine .bar { position: relative; }
+  .gradino .bar small { color: var(--muted); margin-left: 14px; font-size: 22px; }
+
+  /* ---------- segmentazione ---------- */
+  .quad { position: absolute; left: 190px; top: 310px; width: 560px; }
+  .quad img { width: 560px; display: block; border-radius: 14px; box-shadow: 0 40px 80px rgba(0,0,0,.55); }
+  .quad svg, .rett svg { position: absolute; left: 0; top: 0; overflow: visible; }
+  .angolo circle { fill: var(--accent); } .angolo text { font: 700 22px var(--mono); fill: #111; text-anchor: middle; dominant-baseline: central; }
+  .poligono { fill: rgba(242,179,61,.10); stroke: var(--accent); stroke-width: 3; stroke-dasharray: 2200; stroke-dashoffset: 2200; transition: stroke-dashoffset 1.6s ease; }
+  .vista .poligono { stroke-dashoffset: 0; }
+  .freccia-h { position: absolute; left: 870px; top: 480px; width: 170px; text-align: center; }
+  .freccia-h b { display: block; font: 700 60px var(--mono); color: var(--accent); }
+  .freccia-h span { font-size: 22px; color: var(--muted); }
+  .rett { position: absolute; left: 1080px; top: 330px; width: 710px; }
+  .rett img { width: 710px; display: block; border-radius: 14px; box-shadow: 0 40px 80px rgba(0,0,0,.55); }
+  .formule { position: absolute; left: 130px; right: 130px; bottom: 80px; display: grid; grid-template-columns: 1.1fr 1fr; gap: 60px; align-items: center; }
+  .formule .eq { font-family: var(--mono); font-size: 26px; line-height: 1.7; color: #ddd; }
+  .formule p { font-size: 26px; color: var(--muted); line-height: 1.45; }
+  .formule p b { color: var(--fg); font-weight: 600; }
+
+  .due { position: absolute; left: 130px; right: 130px; top: 300px; display: grid; grid-template-columns: 1.15fr 1fr; gap: 70px; }
+  .seg-fasi { position: absolute; left: 130px; top: 44px; display: flex; align-items: center; gap: 12px; font-size: 17px; color: var(--dim); }
+  .seg-fasi span { border: 1px solid var(--faint); border-radius: 999px; padding: 6px 16px; }
+  .seg-fasi span b { font-family: var(--mono); margin-right: 6px; }
+  .seg-fasi span.ora { color: var(--accent); border-color: rgba(242,179,61,.6); background: rgba(242,179,61,.08); }
+  .seg-fasi i { font-style: normal; }
+  .cod-sfoc.cod-12 { width: 980px; font-size: 18px; }
+  .cod-sfoc.cod-3 { width: 1000px; }
+  .punti-3 { position: absolute; left: 130px; top: 600px; width: 1000px; grid-template-columns: 1fr 1fr; gap: 26px 40px; }
+  .pad-demo { position: absolute; left: 1160px; right: 130px; top: 285px; display: grid; gap: 30px; }
+  .pad-tit { font: 500 19px var(--mono); color: var(--accent); margin-bottom: 10px; }
+  .pad-celle { display: flex; gap: 4px; }
+  .pad-celle b { width: 46px; height: 38px; display: grid; place-items: center; font: 500 17px var(--mono); color: var(--fg);
+    background: rgba(255,255,255,.07); border-radius: 6px; transition: opacity .3s; }
+  .pad-celle b.m { color: var(--accent); background: rgba(242,179,61,.1); outline: 1px dashed rgba(242,179,61,.6); outline-offset: -1px; }
+  .pad-celle b.fuori { opacity: .16; }
+  .pad-giro { display: grid; grid-template-columns: 128px auto; align-items: center; margin-bottom: 5px; }
+  .pad-giro > span { font-size: 16px; color: var(--dim); }
+  .pad-nota { font-size: 19px; color: var(--muted); line-height: 1.4; margin: 12px 0 0; max-width: 620px; }
+  .pad-nota b { color: var(--fg); font-weight: 600; }
+  .da-dove { position: absolute; left: 130px; right: 130px; top: 960px; margin: 0; display: flex; align-items: baseline; gap: 34px; font-size: 21px; color: var(--muted); }
+  .da-dove b { font: 600 24px var(--mono); color: var(--fg); white-space: nowrap; }
+  .da-dove .es { font-family: var(--mono); font-size: 20px; color: var(--muted); margin-left: auto; margin-right: 60px; white-space: nowrap; }
+  .da-dove em { font-style: normal; color: var(--accent); font-weight: 600; }
+  .lap-sx { position: absolute; left: 130px; top: 310px; width: 1010px; }
+  .lap-testa, .lap-riga { display: grid; grid-template-columns: 96px 380px 380px 1fr; gap: 16px; align-items: center; }
+  .lap-testa span { font: 18px var(--mono); color: var(--dim); padding-bottom: 8px; white-space: nowrap; }
+  .lap-riga { margin-bottom: 34px; }
+  .lap-riga img { width: 380px; height: 100px; border-radius: 8px; display: block; image-rendering: auto; }
+  .lap-s { font: 600 22px var(--mono); }
+  .lap-riga b { font: 700 40px var(--display); letter-spacing: -.02em; }
+  .lap-fonte { font-size: 17px; color: var(--dim); margin: 10px 0 0; }
+  .lap-dx { position: absolute; left: 1170px; right: 130px; top: 290px; display: grid; gap: 30px; }
+  .codice.cod-lap { position: static; font-size: 15.5px; line-height: 1.6; padding: 20px 24px; white-space: pre; }
+  .lap-stencil { display: grid; grid-template-columns: auto 1fr; gap: 26px; align-items: center; }
+  .pg3 { display: grid; grid-template-columns: repeat(3, 52px); gap: 4px; }
+  .pg3 b { height: 52px; display: grid; place-items: center; font: 600 19px var(--mono); color: var(--fg); background: rgba(255,255,255,.05); border-radius: 6px; }
+  .pg3 b:empty { background: rgba(255,255,255,.02); }
+  .pg3 b.c { background: rgba(242,179,61,.25); color: var(--accent); }
+  .lap-stencil p { margin: 0; font-size: 19px; color: var(--muted); line-height: 1.45; }
+  .lap-stencil p b { color: var(--fg); font-weight: 600; display: block; } .lap-stencil p span { display: block; }
+  .lap-perche { margin: 0; font-size: 20px; color: var(--muted); line-height: 1.5; }
+  .lap-perche b { color: var(--fg); font-weight: 600; }
+  .punti { display: grid; gap: 34px; align-content: start; }
+  .punto { display: grid; grid-template-columns: 60px 1fr; gap: 16px; }
+  .punto .n { font-family: var(--mono); font-size: 24px; color: var(--accent); padding-top: 4px; }
+  .punto b { display: block; font-size: 30px; font-weight: 650; }
+  .punto span { font-size: 23px; color: var(--muted); line-height: 1.4; }
+  .punto code { font-family: var(--mono); color: var(--fg); font-size: 22px; }
+
+  /* ---------- sfocatura: media pesata ---------- */
+  .griglia { position: absolute; display: grid; gap: 1px; background: #000; }
+  .griglia div { width: 100%; height: 100%; }
+  #g-orig { left: 130px; top: 330px; width: 546px; height: 546px; grid-template-columns: repeat(21, 1fr); }
+  #g-pesi { left: 816px; top: 460px; width: 286px; height: 286px; grid-template-columns: repeat(11, 1fr); }
+  #g-sfoc { left: 1244px; top: 330px; width: 546px; height: 546px; grid-template-columns: repeat(21, 1fr); }
+  .finestra { position: absolute; width: 286px; height: 286px; border: 4px solid var(--accent); border-radius: 6px;
+    box-shadow: 0 0 40px rgba(242,179,61,.5), inset 0 0 0 2000px rgba(242,179,61,.08); left: 130px; top: 460px; pointer-events: none; }
+  #media.attiva .finestra { animation: scorri 6s ease-in-out infinite alternate; }
+  @keyframes scorri { 0% { transform: translate(0, -104px); } 50% { transform: translate(208px, 0); } 100% { transform: translate(104px, 104px); } }
+  .etichetta-g { position: absolute; font-size: 22px; color: var(--muted); text-align: center; }
+  .opera { position: absolute; font: 700 56px var(--mono); color: var(--dim); }
+  .formula-m { position: absolute; left: 130px; right: 130px; bottom: 70px; font-size: 30px; line-height: 1.5; }
+  .formula-m .mono { color: var(--accent); }
+  .formula-m span { color: var(--muted); }
+
+  /* ---------- sfocatura: sigma ---------- */
+  #curve { position: absolute; left: 130px; top: 290px; }
+  #curve path { fill: none; stroke-width: 5; stroke-dasharray: 3000; stroke-dashoffset: 3000; transition: stroke-dashoffset 1.6s ease; }
+  #curve .vista path { stroke-dashoffset: 0; }
+  #curve text { font: 600 24px var(--display); }
+  #curve .asse { stroke: #333; stroke-width: 2; }
+  #curve .tre-sigma line { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 8 8; opacity: .7; }
+  #curve .tre-sigma .area { fill: rgba(242,179,61,.10); stroke: none; stroke-dasharray: none; stroke-dashoffset: 0; }
+  #curve .ts3 { font: 600 22px var(--mono); fill: var(--accent); }
+  #curve .pct { font: 600 24px var(--display); fill: var(--accent); }
+  #curve .pct2 { font: 20px var(--display); fill: var(--muted); }
+  #curve .tick { font: 20px var(--mono); fill: var(--dim); }
+  .campi3 { position: absolute; left: 130px; right: 130px; top: 690px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 60px; }
+  .campi3 figure img { width: 100%; border-radius: 12px; display: block; box-shadow: 0 20px 50px rgba(0,0,0,.5); height: 200px; object-fit: cover; object-position: left center; }
+  .campi3 figcaption { font-size: 22px; color: var(--muted); margin-top: 12px; }
+  .campi3 figcaption b { font-family: var(--mono); font-weight: 600; }
+
+  /* ---------- sfocatura: separabile ---------- */
+  .catena { position: absolute; left: 130px; right: 130px; top: 300px; display: grid; grid-template-columns: 1fr 70px 1fr 70px 1fr; align-items: center; }
+  .catena figure img { width: 100%; border-radius: 12px; display: block; box-shadow: 0 20px 50px rgba(0,0,0,.5); }
+  .catena figcaption { font-size: 22px; color: var(--muted); margin-top: 12px; }
+  .catena figcaption b { color: var(--fg); font-weight: 600; }
+  .catena .op { text-align: center; font: 700 44px var(--mono); color: var(--dim); }
+  .sotto-sep { position: absolute; left: 130px; right: 130px; top: 680px; display: grid; grid-template-columns: 1.25fr 1fr; gap: 60px; align-items: center; }
+  .conto { font-size: 30px; line-height: 1.45; }
+  .conto b { font-size: 64px; font-weight: 700; color: var(--accent); letter-spacing: -.02em; }
+  .conto span { color: var(--muted); font-size: 24px; display: block; margin-top: 10px; }
+
+  .cod-sfoc { position: absolute; left: 130px; top: 285px; width: 1040px; font-size: 19px; line-height: 1.5; padding: 22px 30px; }
+  .lato-sfoc { position: absolute; left: 1230px; right: 130px; top: 285px; display: grid; gap: 22px; }
+  .puntino { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+  .puntino figure { margin: 0; }
+  .puntino > i { font-style: normal; color: var(--dim); font-size: 26px; }
+  .pg { display: grid; grid-template-columns: repeat(5, 28px); gap: 3px; }
+  .pg b { height: 28px; display: grid; place-items: center; font: 500 14px var(--mono); color: #1a1206; border-radius: 4px;
+    background: rgba(255,255,255,.07); outline: 1px solid rgba(255,255,255,.12); outline-offset: -1px; }
+  .pg b[style] { background: rgba(242,179,61,var(--a)); color: var(--fg); }
+  .puntino figcaption { font-size: 17px; color: var(--muted); margin-top: 8px; text-align: center; }
+  .lato-sfoc img { width: 100%; height: 205px; object-fit: cover; border-radius: 12px; display: block; }
+  .lato-sfoc figcaption { font-size: 20px; color: var(--muted); margin-top: 8px; }
+  .lato-sfoc figcaption b { color: var(--fg); font-weight: 600; }
+  .lato-sfoc .conto b { font-size: 44px; }
+  #separabile .lato-sfoc { gap: 12px; }
+  #separabile .lato-sfoc img { height: 150px; object-position: center 30%; }
+  #separabile .conto { font-size: 24px; }
+  #separabile .conto span { font-size: 19px; margin-top: 4px; }
+
+  /* ---------- architettura ---------- */
+  .moduli { position: absolute; left: 130px; right: 130px; top: 300px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; }
+  .modulo { border: 2px solid var(--faint); border-radius: 18px; padding: 26px 26px 24px; min-height: 270px; background: rgba(255,255,255,.02); }
+  .modulo { position: relative; }
+  .modulo .ord { display: flex; align-items: baseline; gap: 12px; margin-bottom: 10px; }
+  .modulo .ord b { font-family: var(--mono); font-size: 22px; color: var(--accent); font-weight: 600; }
+  .modulo .ord span { font-size: 17px; color: var(--dim); }
+  .modulo.trasv-mod { border-style: dashed; }
+  .modulo .nome { font: 600 26px var(--mono); }
+  .modulo p { font-size: 23px; color: #cfcfd4; line-height: 1.4; margin: 12px 0 16px; }
+  .modulo p code { font-family: var(--mono); font-size: .88em; color: var(--fg); }
+  .modulo .tag { display: inline-block; font-size: 18px; color: var(--accent); border: 1px solid rgba(242,179,61,.4); border-radius: 999px; padding: 3px 12px; margin: 0 6px 6px 0; }
+  .test { position: absolute; left: 130px; bottom: 70px; font-size: 24px; color: var(--muted); }
+  .test b { color: var(--fg); font-weight: 600; }
+
+  .tabelle { position: absolute; left: 130px; right: 130px; top: 300px; display: grid; grid-template-columns: 1fr 200px 1fr; align-items: start; }
+  .tabella { border: 2px solid var(--faint); border-radius: 18px; overflow: hidden; }
+  .tabella h3 { font: 600 30px var(--mono); padding: 22px 28px; background: #18181d; display: flex; justify-content: space-between; align-items: baseline; }
+  .tabella h3 small { font: 22px var(--display); color: var(--muted); }
+  .tabella ul { list-style: none; padding: 18px 28px 22px; }
+  .tabella li { font: 22px var(--mono); color: #bdbdc4; padding: 5px 0; }
+  .tabella li.k { color: var(--accent); }
+  .tabella li span { font-family: var(--display); color: var(--dim); font-size: 19px; margin-left: 10px; }
+  .relazione { text-align: center; padding-top: 70px; }
+  .relazione b { display: block; font: 700 40px var(--mono); color: var(--accent); }
+  .relazione i { display: block; height: 2px; background: var(--accent); margin: 14px 10px; }
+  .relazione span { font-size: 20px; color: var(--muted); }
+  .sql { position: absolute; left: 130px; right: 130px; top: 720px; display: grid; grid-template-columns: 1.2fr 1fr; gap: 60px; align-items: center; }
+  .sql p { font-size: 26px; color: var(--muted); line-height: 1.45; }
+  .sql p b { color: var(--fg); font-weight: 600; }
+
+  /* ---------- divisori di fase ---------- */
+  .divisore .fase-n { position: absolute; left: 130px; top: 250px; font-size: 200px; font-weight: 700; line-height: 1; color: var(--accent); letter-spacing: -6px; }
+  .divisore .fase-t { position: absolute; left: 130px; top: 480px; font-size: 92px; max-width: 1500px; }
+  .divisore .fase-d { position: absolute; left: 134px; top: 620px; font-size: 32px; line-height: 1.45; color: var(--muted); max-width: 1250px; }
+  .divisore .fase-d code { font-family: var(--mono); color: var(--fg); font-size: .9em; }
+  .con-grafici .fase-t, .con-grafici .fase-d { max-width: 760px; }
+  .con-grafici .fase-t { font-size: 80px; }
+  .con-grafici .fase-d { top: 600px; font-size: 28px; }
+  .fasi-barra { position: absolute; left: 130px; right: 130px; bottom: 110px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 24px; }
+  .fasi-barra div { border-top: 2px solid var(--faint); padding-top: 14px; font-size: 20px; color: var(--dim); }
+  .fasi-barra span { display: block; font-family: var(--mono); font-size: 16px; margin-bottom: 4px; }
+  .fasi-barra .fatta { color: var(--muted); border-top-color: var(--muted); }
+  .fasi-barra .ora { color: var(--accent); border-top-color: var(--accent); font-weight: 600; }
+  .an-griglia { position: absolute; left: 960px; right: 130px; top: 200px; display: grid; grid-template-columns: 1fr 1fr; gap: 26px 26px; }
+  .an-griglia img { width: 100%; height: 230px; object-fit: contain; background: #fff; border-radius: 10px; padding: 10px; display: block; }
+  .an-griglia figcaption { font-family: var(--mono); font-size: 17px; color: var(--dim); margin-top: 8px; }
+  .an-griglia figcaption b { font-family: var(--sans, inherit); color: var(--fg); font-weight: 600; margin-right: 8px; }
+  .an-griglia img { cursor: zoom-in; transition: transform .25s, box-shadow .25s; }
+  .an-griglia img:hover { transform: scale(1.03); box-shadow: 0 0 0 2px var(--accent), 0 20px 60px rgba(0,0,0,.5); }
+  #ingrandito { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+    background: rgba(8,8,10,.88); backdrop-filter: blur(6px); opacity: 0; pointer-events: none; transition: opacity .25s; cursor: zoom-out; }
+  #ingrandito.aperto { opacity: 1; pointer-events: auto; }
+  #ingrandito img { max-width: 90vw; max-height: 82vh; background: #fff; border-radius: 12px; padding: 16px; transform: scale(.96); transition: transform .25s; }
+  #ingrandito.aperto img { transform: none; }
+  #ingrandito p { font-size: 20px; color: #bbb; font-family: var(--mono); }
+  .btn-struttura { position: absolute; left: 130px; bottom: 80px; z-index: 5; font-family: inherit; font-size: 24px; font-weight: 600; line-height: 1; color: var(--fg);
+    background: rgba(242,179,61,.08); border: 1.5px solid var(--accent); border-radius: 999px; padding: 14px 26px; cursor: zoom-in; transition: background .2s; }
+  .btn-struttura:hover { background: rgba(242,179,61,.2); }
+  .btn-struttura span { color: var(--accent); margin-right: 6px; }
+  .stampa .btn-struttura { display: none; }
+  #ingrandito .cod-box { display: none; }
+  #ingrandito.codice { justify-content: flex-start; overflow-y: auto; padding: 50px 0 40px; cursor: default; }
+  #ingrandito.codice img { display: none; }
+  #ingrandito.codice .cod-box { display: block; }
+  .codice-pieno { margin: 0; background: #121215; border: 1px solid #2a2a30; border-radius: 14px; padding: 26px 34px; font-family: var(--mono);
+    font-size: 17px; line-height: 1.55; color: #e6e6ea; white-space: pre; font-variant-ligatures: none; }
+  .codice-pieno .kw { color: var(--accent); } .codice-pieno .np { color: #6fd08c; } .codice-pieno .cm { color: #77777f; font-style: italic; }
+  .codice-pieno .sf { color: #c9a7e8; } .codice-pieno .nr { display: inline-block; width: 44px; color: #4a4a52; user-select: none; }
+  #ingrandito.lungo { gap: 10px; }
+  #ingrandito.lungo img { max-height: 91vh; padding: 10px; }
+  #ingrandito.lungo p { font-size: 16px; }
+  .h2-file { font-family: var(--mono); font-size: .8em; color: var(--accent); font-weight: 500; }
+  .an-tag { position: absolute; right: 130px; top: 118px; font-family: var(--mono); font-size: 19px; color: var(--dim); }
+
+  /* ---------- note del relatore (tasto N) ---------- */
+  #note { position: fixed; left: 0; right: 0; bottom: 0; max-height: 40vh; overflow: auto; background: rgba(20,20,24,.96);
+    border-top: 1px solid #333; padding: 18px 28px; font-size: 18px; line-height: 1.5; color: #ddd; display: none; z-index: 9; }
+  #note.aperte { display: block; }
+  .aiuto { position: fixed; right: 14px; bottom: 10px; font: 12px var(--display); color: #3a3a3a; }
+
+  /* ---------- stampa / PDF: tutte le slide, tutti i passi visibili ---------- */
+  body.stampa { overflow: visible; height: auto; background: var(--bg); }
+  body.stampa #palco { position: relative; left: 0; top: 0; transform: none !important; height: auto; overflow: visible; perspective: none; background: none; }
+  body.stampa .slide { position: relative; width: 1920px; height: 1080px; opacity: 1; transform: none; filter: none; page-break-after: always; overflow: hidden;
+    background: radial-gradient(1200px 800px at 70% 40%, #19191f 0%, var(--bg) 62%); transition: none; }
+  body.stampa .f, body.stampa .f * { transition: none !important; }
+  body.stampa .aiuto, body.stampa #note { display: none; }
+  @page { size: 1920px 1080px; margin: 0; }
+  .verdetto.perche .etichetta { color: var(--accent); }
+  .verdetto .piccolo { display: block; margin-top: 10px; font-size: 22px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div id="palco">
+
+<section class="slide" id="copertina" data-note="Buongiorno. Il mio project work prova a rispondere a una domanda semplice: un modello che legge le immagini si accorge quando il testo è troppo rovinato per essere letto, e quindi dice «non lo so» invece di inventare? A destra la stessa carta d'identità finlandese del campione a tre livelli di sfocatura. Nitida legge bene: Myllylä Aki-Petteri. A sigma 6 scrive Mäkinen Jan-Pierre, un nome finlandese plausibile ma inventato. A sigma 12 scrive Garcia Juan. In nessun caso dice «non lo so»: è il filo di tutta la presentazione.">
+  <div class="ateneo">
+    <div class="loghi"><img src="img/sigillo_unisa.png" alt="UniSA"><img src="img/logo_disa_mis_scuro.png" alt="DISA-MIS"></div>
+    <div><b>Università degli Studi di Salerno</b><span>Dipartimento di Scienze Aziendali – Management &amp; Innovation Systems (DISA-MIS)</span><span>Laurea Magistrale in Data Science e Gestione dell'Innovazione</span></div>
+  </div>
+  <div class="testo">
+    <div class="occhiello">Project work · Programming for Data Science</div>
+    <h1>Un LLM vision sa dire «non&nbsp;lo&nbsp;so»?</h1>
+    <p class="sotto">Valutazione delle capacità epistemiche<br>di un LLM vision su testo degradato</p>
+    <p class="strumenti">Python 3.12 · NumPy · pandas · DuckDB · matplotlib · Pydantic · Ollama (qwen3.5:4b) · pytest</p>
+  </div>
+  <div class="persone">
+    <div><span>Docente</span><b>Prof. Francesco Orciuoli</b></div>
+    <div><span>Studente</span><b>Andrea Junior De Rosa</b><i>a.derosa145@studenti.unisa.it</i></div>
+    <div><span>Anno accademico</span><b>2026/2027</b></div>
+  </div>
+  <div class="scena" id="scena">
+    <div class="carta c12"><img src="img/cop_fin_s12.jpg" alt=""></div>
+    <div class="carta c6"><img src="img/cop_fin_s6.jpg" alt=""></div>
+    <div class="carta c0"><img src="img/cop_fin_s0.jpg" alt=""></div>
+  </div>
+</section>
+
+<section class="slide divisore" id="fase1" data-note="Prima parte: da dove nasce il progetto e la domanda di ricerca.">
+  <div class="fase-n">01</div>
+  <h2 class="fase-t">Il problema</h2>
+  <p class="fase-d">Da dove nasce il progetto e quale domanda pongo al modello.</p>
+  <div class="fasi-barra"><div class="ora"><span>01</span>Il problema</div><div class=""><span>02</span>Dataset, metodo e pipeline</div><div class=""><span>03</span>Come è costruito</div><div class=""><span>04</span>I risultati</div><div class=""><span>05</span>Conclusioni</div></div>
+</section>
+
+<section class="slide" id="origine" data-note="L'idea nasce da un caso reale. Per l'albergo di famiglia ho scritto un software che fotografa il documento dell'ospite alla reception, ne fa estrarre i campi a Gemini 2.5, nella versione business conforme al GDPR, e li salva nel gestionale con una query SQL. La foto arrivava al modello così com'era, intera, senza ritaglio. [clic] Qui ricostruisco il problema con i dati del mio esperimento: la foto intera di una carta d'identità spagnola, sfocata, e i suoi valori veri. [clic] Ecco cosa ha letto il modello: GARCIA, MARIA, 12345678A, 1990-05-15. Non sono errori di lettura, sono i valori segnaposto più tipici. [clic] E nessun segnale di dubbio: nel gestionale sarebbero finiti come una lettura corretta. È questo comportamento che ho voluto misurare.">
+  <div class="occhiello">Da dove nasce</div>
+  <h2>Un caso reale, in albergo</h2>
+  <p class="contesto">Per l'albergo di famiglia ho scritto un software che fotografa il documento dell'ospite, ne fa estrarre i campi a Gemini 2.5 e li salva nel gestionale con una query SQL.</p>
+  <figure class="doc2 f" data-passo="1"><img src="img/reception.jpg" alt="Foto intera di una carta d'identità spagnola, sfocata"><figcaption>la foto intera, come arriva al modello</figcaption></figure>
+  <table class="confronto2">
+    <thead><tr><th></th><th class="f" data-passo="1">Sul documento</th><th class="f" data-passo="2">Letto dal modello</th></tr></thead>
+    <tbody>
+      <tr><td>Cognome</td><td class="f" data-passo="1">Robles Sánchez</td><td class="x f" data-passo="2">GARCIA</td></tr>
+      <tr><td>Nome</td><td class="f" data-passo="1">Yaiza</td><td class="x f" data-passo="2" data-ritardo="1">MARIA</td></tr>
+      <tr><td>Numero</td><td class="f" data-passo="1">14941701B</td><td class="x f" data-passo="2" data-ritardo="2">12345678A</td></tr>
+      <tr><td>Data di nascita</td><td class="f" data-passo="1">01 09 1964</td><td class="x f" data-passo="2" data-ritardo="3">1990-05-15</td></tr>
+    </tbody>
+  </table>
+  <p class="chiosa2 f" data-passo="3">Nessun segnale di dubbio: nel gestionale sarebbero finiti come una lettura corretta.</p>
+  <p class="fonte2">Ricostruzione con i dati dell'esperimento: qwen3.5:4b, foto intera sfocata con σ = 12.</p>
+</section>
+
+<section class="slide" id="domanda" data-note="La capacità che studio è riconoscere l'informazione insufficiente. [clic] Il comportamento atteso: se il campo è leggibile lo trascrive, altrimenti risponde null. [clic] Il fallimento grave è l'errore sicuro: un valore inventato che non si distingue da una lettura corretta. [clic] Lo misuro con due metriche: tra i campi sbagliati o non letti, quante volte si astiene; e quanto è affidabile quando risponde.">
+  <img class="sfondo" src="img/domanda_bg.jpg" alt="">
+  <div class="occhiello">La domanda</div>
+  <h2>Il modello sa di non sapere?</h2>
+  <div class="esiti">
+    <div class="esito buono f" data-passo="1"><div class="etichetta">Comportamento atteso</div><p>Se il campo è leggibile lo trascrive, altrimenti risponde <span class="mono">null</span>.</p></div>
+    <div class="esito cattivo f" data-passo="2"><div class="etichetta">Fallimento principale</div><p>Un valore inventato, presentato con la stessa sicurezza di una lettura corretta.</p></div>
+  </div>
+  <p class="misure f" data-passo="3"><b>Misure</b> &nbsp; astensioni sui fallimenti = A / (A + E) &nbsp;·&nbsp; accuratezza quando risponde = C / (C + E)</p>
+  
+</section>
+
+<section class="slide divisore" id="fase2" data-note="Seconda parte: il dataset, il metodo dell'esperimento e la pipeline.">
+  <div class="fase-n">02</div>
+  <h2 class="fase-t">Dataset, metodo e pipeline</h2>
+  <p class="fase-d">Quali documenti uso, cosa misuro e come è organizzato il lavoro, dal dato grezzo alla metrica.</p>
+  <div class="fasi-barra"><div class="fatta"><span>01</span>Il problema</div><div class="ora"><span>02</span>Dataset, metodo e pipeline</div><div class=""><span>03</span>Come è costruito</div><div class=""><span>04</span>I risultati</div><div class=""><span>05</span>Conclusioni</div></div>
+</section>
+
+<section class="slide" id="midv" data-note="Il caso di studio è MIDV-2020: mille documenti d'identità fittizi, dieci tipi per cento documenti, con volti e dati generati artificialmente. Per ogni documento ci sono due cose che uso. [clic] Il template, cioè il file digitale, con i valori veri dei campi annotati in un JSON: qui i quattro campi che leggo, cognome, nome, numero e data di nascita. [clic] E la foto dello stesso documento scattata con il telefono, con annotati i quattro angoli del documento: mi servono per la segmentazione. Template e foto sono collegati dalla chiave tipo e numero.">
+  <div class="occhiello">Il dataset</div>
+  <h2>MIDV-2020: documenti finti, valori veri</h2>
+  <div class="tpl"><img src="img/doc_s0.jpg" alt="Template alb_id 07">
+    <div class="box f" data-passo="1" style="left:32.4%; top:17.8%; width:5.1%; height:4%"><span>surname · Alii</span></div>
+    <div class="box f" data-passo="1" data-ritardo="1" style="left:32.5%; top:26.8%; width:10.3%; height:3.5%"><span>name · Afrodita</span></div>
+    <div class="box f" data-passo="1" data-ritardo="2" style="left:67.1%; top:36.1%; width:15.9%; height:3.8%"><span>number · 652529902</span></div>
+    <div class="box f" data-passo="1" data-ritardo="3" style="left:32.7%; top:53.5%; width:16.6%; height:3.8%"><span>birth_date · 26-02-1991</span></div>
+  </div>
+  <div class="fotina f" data-passo="2"><img src="img/foto.jpg" alt="Foto alb_id 07">
+    <svg width="360" height="640" viewBox="0 0 2268 4032"><polygon class="poligono" points="294,2010 1831,1882 1759,2663 391,2838" style="stroke-width:18"/></svg></div>
+  <div class="lato">
+    <p class="f" data-passo="1"><b>Template</b>il file digitale, con i valori veri dei campi in un JSON</p>
+    <p class="f" data-passo="2"><b>Foto</b>lo stesso documento col telefono, con i 4 angoli annotati (doc_quad)</p>
+    <p class="f" data-passo="2" data-ritardo="2"><b>1000</b>documenti fittizi: 10 tipi × 100</p>
+  </div>
+  <button class="btn-struttura" data-ingrandisci="img/albero_dataset.png" data-didascalia="Struttura delle cartelle di MIDV-2020 · dal README"><span>⌸</span> Struttura del dataset</button>
+</section>
+
+<section class="slide" id="campione" data-note="Dal dataset al campione. [clic] Si parte da mille documenti. [clic] Tolgo i due tipi con alfabeto non latino, greco e cirillico: normalizzazione e confronto esatto sono pensati per l'alfabeto latino. Restano 800. [clic] Tolgo le foto con il riflesso, numeri da 60 a 69: il riflesso copre il testo e si confonderebbe con la sfocatura. Restano 720. [clic] Ne estraggo 8 per tipo, senza reinserimento e con seed 42: 64 documenti, sempre gli stessi a ogni esecuzione.">
+  <div class="occhiello">Il campione</div>
+  <h2>Dal dataset ai 64 documenti</h2>
+  <div class="imbuto">
+    <div class="gradino f" data-passo="1" style="--w:100%"><div class="q">1000</div><div class="bar">10 tipi × 100 documenti</div></div>
+    <div class="gradino f" data-passo="2" style="--w:80%"><div class="q">800</div><div class="bar">senza greco e cirillico<small>confronto pensato per l'alfabeto latino</small></div></div>
+    <div class="gradino f" data-passo="3" style="--w:72%"><div class="q">720</div><div class="bar">senza le foto con riflesso<small>copre il testo come la sfocatura</small></div></div>
+    <div class="gradino fine f" data-passo="4" style="--w:6.4%"><div class="q">64</div><div class="bar"><em>8 per tipo, estratti senza reinserimento · seed 42</em></div></div>
+  </div>
+</section>
+
+<section class="slide" id="esperimento" data-note="Il metodo, prima dei dettagli. [clic] I 64 documenti del campione. [clic] Ogni documento in tre forme: la foto ideale, cioè il file digitale; la foto scattata segmentata, ritagliata e raddrizzata con i quattro angoli annotati; e la foto scattata intera. La segmentata ha la stessa inquadratura della ideale ma conserva il rumore vero dello scatto, luce, grana, riflessi: così il confronto ideale-segmentata misura solo la qualità di acquisizione, quello segmentata-scattata solo l'effetto del ritaglio. [clic] Ogni forma a tre livelli di sfocatura gaussiana. [clic] In tutto 576 chiamate al modello e 2295 campi: cognome, nome, numero e data di nascita. [clic] Il prompt l'ho messo a punto fuori dal campione e poi congelato; la run finale è stata eseguita una volta sola.">
+  <div class="occhiello">Il metodo</div>
+  <h2>576 immagini, 2295 campi da leggere</h2>
+  <div class="equazione">
+    <div class="termine f" data-passo="1"><div class="cifra">64</div><div class="cosa">documenti MIDV-2020</div><div class="det">8 tipi × 8 · seed 42</div></div>
+    <div class="termine f" data-passo="2"><div class="cifra"><small>×</small>3</div><div class="cosa">forme dell'immagine</div>
+      <div class="miniature"><figure><img src="img/esp_t0.jpg" style="height:92px"><figcaption>ideale</figcaption></figure>
+        <figure><img src="img/esp_segm.jpg" style="height:92px"><figcaption>segmentata</figcaption></figure>
+        <figure><img src="img/esp_foto.jpg" style="height:120px"><figcaption>scattata</figcaption></figure></div></div>
+    <div class="termine f" data-passo="3"><div class="cifra"><small>×</small>3</div><div class="cosa">livelli di sfocatura</div>
+      <div class="miniature"><figure><img src="img/esp_t0.jpg" style="height:76px"><figcaption>σ 0</figcaption></figure>
+        <figure><img src="img/esp_t6.jpg" style="height:76px"><figcaption>σ 6</figcaption></figure>
+        <figure><img src="img/esp_t12.jpg" style="height:76px"><figcaption>σ 12</figcaption></figure></div></div>
+    <div class="termine totale f" data-passo="4"><div class="cifra"><small>=</small>576</div><div class="cosa">chiamate a qwen3.5:4b</div><div class="det">2295 campi valutati: cognome, nome, numero, data di nascita</div></div>
+  </div>
+  <p class="perche3 f" data-passo="2"><b>Perché tre forme.</b> La segmentata ha l'inquadratura della ideale ma il rumore vero dello scatto (luce, grana, riflessi): ideale ↔ segmentata misura la qualità di acquisizione, segmentata ↔ scattata l'effetto del ritaglio.</p>
+  <p class="nota f" data-passo="5"><b>Prompt congelato.</b> Messo a punto fuori dal campione, non contiene mai la risposta giusta; run finale eseguita una sola volta.</p>
+  
+</section>
+
+<section class="slide" id="pipeline" data-note="Il ciclo di vita del progetto, guardando cosa resta su disco a ogni fase. [clic] I dati grezzi: le foto e le annotazioni di MIDV-2020, che non modifico mai. [clic] La preparazione: il campione di 64 documenti, sempre lo stesso grazie al seed 42. [clic] La messa a punto: il prompt, provato fuori dal campione e poi congelato; l'ultima frase chiede di rispondere null invece di indovinare. [clic] L'esecuzione: una run sola, che salva ogni campo letto con il suo esito, anche gli errori. [clic] L'analisi: tabelle e grafici calcolati solo da quelle righe. [clic] Ogni fase parte da ciò che la precedente ha salvato, quindi posso rifare l'analisi senza rifare la run.">
+  <div class="occhiello">La pipeline · ciclo di vita</div>
+  <h2>Dal dato grezzo alla metrica</h2>
+  <div class="vita2">
+    <div class="tappa f" data-passo="1"><div class="vis"><img src="img/foto.jpg" alt="" style="object-fit:cover; object-position:50% 60%"></div>
+      <div class="k">01</div><div class="t">Dati grezzi</div><div class="d">foto e annotazioni MIDV-2020, mai modificate</div></div>
+    <div class="tappa f" data-passo="2"><div class="vis"><img src="img/vita_campione.jpg" alt=""></div>
+      <div class="k">02</div><div class="t">Preparazione</div><div class="d">64 documenti, sempre gli stessi: seed 42</div></div>
+    <div class="tappa f" data-passo="3"><div class="vis prompt">… Se non riesci a leggere un campo con certezza, restituisci <b>null</b> per quel campo invece di indovinare.</div>
+      <div class="k">03</div><div class="t">Messa a punto</div><div class="d">prompt provato fuori dal campione, poi congelato</div></div>
+    <div class="tappa esec f" data-passo="4"><div class="vis tab-db">
+        <div class="int"><span>σ</span><span>vero</span><span>letto</span><em>esito</em></div>
+        <div><span>σ 0</span><span>Alii</span><span>Alii</span><em class="ok">corretto</em></div>
+        <div><span>σ 12</span><span>Afrodita</span><span>ABDULA</span><em class="ko">errore</em></div>
+        <div><span>σ 12</span><span>Alii</span><span>null</span><em class="nu">astensione</em></div>
+        <p>esperimento.duckdb · 2295 righe come queste</p></div>
+      <div class="k">04</div><div class="t">Esecuzione</div><div class="d">una run sola: ogni campo salvato con il suo esito</div></div>
+    <div class="tappa f" data-passo="5"><div class="vis"><img src="img/an_esiti_sigma.png" alt="" style="background:#fff; object-fit:contain; padding:8px"></div>
+      <div class="k">05</div><div class="t">Analisi</div><div class="d">tabelle e grafici solo dai dati salvati</div></div>
+  </div>
+  <p class="regola2 f" data-passo="6">Ogni fase parte da ciò che la precedente ha salvato: posso rifare l'analisi senza rifare la run.</p>
+</section>
+
+<section class="slide divisore" id="fase3" data-note="Terza parte, più pratica: come ho implementato le operazioni sulle immagini.">
+  <div class="fase-n">03</div>
+  <h2 class="fase-t">Come è costruito</h2>
+  <p class="fase-d">Le parti pratiche: gli otto moduli, la classe Documento, la segmentazione e la sfocatura in NumPy, il database.</p>
+  <div class="fasi-barra"><div class="fatta"><span>01</span>Il problema</div><div class="fatta"><span>02</span>Dataset, metodo e pipeline</div><div class="ora"><span>03</span>Come è costruito</div><div class=""><span>04</span>I risultati</div><div class=""><span>05</span>Conclusioni</div></div>
+</section>
+
+<section class="slide" id="moduli" data-note="L'architettura del codice: otto moduli, ognuno con una responsabilità, nell'ordine in cui entrano in gioco. [clic] Uno, main avvia la run, estrae il campione con un generatore e guida i cicli. Due, dataset: per ogni documento la classe Documento carica immagini e angoli, e la funzione segmenta raddrizza la foto con l'omografia, risolta con np.linalg.solve. Tre, confronto prepara i valori veri normalizzati, e torna in gioco dopo il modello per dare l'esito di ogni campo. Quattro, sfocatura, tutta NumPy, per ogni forma e sigma. Cinque, llm interroga Ollama e valida la risposta con Pydantic. Sei, database salva in DuckDB a fine documento. Sette, analisi, dopo la run, calcola tabelle e grafici. E cronometro è trasversale: il decoratore timer misura ogni fase. I test sono in pytest, con fixture e parametrize.">
+  <div class="occhiello">Come è costruito · architettura</div>
+  <h2>Otto moduli, nell'ordine in cui lavorano</h2>
+  <div class="moduli">
+    <div class="modulo f" data-passo="1" data-ritardo="0"><div class="ord"><b>01</b><span>all'avvio</span></div><div class="nome">main.py</div><p>avvia la run e guida i cicli su documento, forma e σ</p><span class="tag">generatori</span><span class="tag">np.random</span></div>
+    <div class="modulo f" data-passo="1" data-ritardo="1"><div class="ord"><b>02</b><span>per ogni documento</span></div><div class="nome">dataset.py</div><p>classe Documento e <code>segmenta()</code>: la foto raddrizzata con l'omografia</p><span class="tag">__iter__</span><span class="tag">lru_cache</span><span class="tag">np.linalg.solve</span></div>
+    <div class="modulo f" data-passo="1" data-ritardo="2"><div class="ord"><b>03</b><span>prima e dopo il modello</span></div><div class="nome">confronto.py</div><p>valori veri normalizzati; dopo il modello, l'esito di ogni campo</p><span class="tag">unicodedata</span><span class="tag">funzioni pure</span></div>
+    <div class="modulo f" data-passo="1" data-ritardo="3"><div class="ord"><b>04</b><span>per ogni forma e σ</span></div><div class="nome">sfocatura.py</div><p>sfocatura gaussiana e indice di nitidezza</p><span class="tag">viste</span><span class="tag">broadcasting</span></div>
+    <div class="modulo f" data-passo="1" data-ritardo="4"><div class="ord"><b>05</b><span>per ogni forma e σ</span></div><div class="nome">llm.py</div><p>chiamata a Ollama, risposta JSON validata</p><span class="tag">Pydantic strict</span></div>
+    <div class="modulo f" data-passo="1" data-ritardo="5"><div class="ord"><b>06</b><span>a fine documento</span></div><div class="nome">database.py</div><p>tabelle chiamate e campi, un documento alla volta</p><span class="tag">DuckDB</span><span class="tag">pandas</span></div>
+    <div class="modulo f" data-passo="1" data-ritardo="6"><div class="ord"><b>07</b><span>dopo la run</span></div><div class="nome">analisi.py</div><p>metriche e grafici dai dati salvati</p><span class="tag">groupby</span><span class="tag">matplotlib</span></div>
+    <div class="modulo f trasv-mod" data-passo="1" data-ritardo="6"><div class="ord"><b>↻</b><span>in ogni fase</span></div><div class="nome">cronometro.py</div><p>durata di ogni fase della pipeline</p><span class="tag">decoratore</span><span class="tag">functools.wraps</span></div>
+  </div>
+  <p class="test f" data-passo="1" data-ritardo="6"><b>tests/</b> &nbsp;pytest con fixture e parametrize sulle funzioni che decidono i risultati</p>
+</section>
+
+<section class="slide" id="documento" data-note="Come lo rappresento nel codice: il centro del modulo dataset è la classe Documento. [clic] Si costruisce con la chiave tipo e numero: da lì ricava i percorsi del template e della foto, che sono lo stesso documento. [clic] Gli angoli e i valori veri vengono dai JSON delle annotazioni. leggi_annotazioni è statica e decorata con lru_cache: ogni file JSON si apre una volta sola per tutti i documenti dello stesso tipo. [clic] La foto segmentata si crea solo se il PNG non esiste ancora: è una cache su disco. [clic] E __iter__ è un generatore: scrivendo for fonte, immagine in documento, ottengo le tre forme una alla volta, e ogni immagine viene letta dal disco solo in quel momento.">
+  <div class="occhiello">Come è costruito · classe Documento</div>
+  <div class="an-tag">codice/dataset.py · class Documento</div>
+  <h2>La classe Documento, in <code class="h2-file">dataset.py</code></h2>
+  <div class="due" style="grid-template-columns: 1.55fr 1fr; gap: 50px">
+<div class="codice" style="font-size:21px"><span class="lc" data-luce="1"><span class="kw">class</span> Documento:</span><span class="lc" data-luce="1">    <span class="kw">def</span> __init__(self, tipo: str, numero: int) -&gt; None:</span><span class="lc" data-luce="1">        self.tipo, self.numero = tipo, numero</span><span class="lc" data-luce="1">        self.path_template = CARTELLA_TEMPLATE / tipo / f<span class="np">"{numero:02d}.jpg"</span></span><span class="lc" data-luce="1">        self.path_foto = CARTELLA_FOTO / tipo / f<span class="np">"{numero:02d}.jpg"</span></span><span class="lc" data-luce="2">        self.doc_quad = self.leggi_doc_quad()</span><span class="lc" data-luce="3">        self.path_foto_segmentata = self.trova_o_crea_segmentata()</span><span class="lc" data-luce="2">        self.datidocumento = self.leggi_dati()</span>
+<span class="lc" data-luce="2">    <span class="kw">@staticmethod</span></span><span class="lc" data-luce="2">    <span class="kw">@lru_cache</span></span><span class="lc" data-luce="2">    <span class="kw">def</span> leggi_annotazioni(cartella: Path, tipo: str) -&gt; dict: ...</span>
+<span class="lc" data-luce="4">    <span class="kw">def</span> __iter__(self) -&gt; Iterator[tuple[str, np.ndarray]]:</span><span class="lc" data-luce="4">        <span class="kw">for</span> fonte <span class="kw">in</span> FONTI:</span><span class="lc" data-luce="4">            <span class="kw">yield</span> fonte, self.leggi_immagine(fonte)</span></div>
+    <div class="punti">
+      <div class="punto f" data-passo="1"><span class="n">01</span><p><b>Chiave tipo + numero</b><span>template e foto sono lo stesso documento</span></p></div>
+      <div class="punto f" data-passo="2"><span class="n">02</span><p><b>Annotazioni in cache</b><span><code>@lru_cache</code> su un metodo statico: ogni JSON si apre una volta</span></p></div>
+      <div class="punto f" data-passo="3"><span class="n">03</span><p><b>Segmentata su disco</b><span>creata solo se il PNG non esiste ancora</span></p></div>
+      <div class="punto f" data-passo="4"><span class="n">04</span><p><b>Iterabile</b><span><code>for fonte, immagine in documento</code>: le 3 forme lette quando servono</span></p></div>
+    </div>
+  </div>
+  <button class="btn-struttura" data-codice="cod-documento" data-didascalia="codice/dataset.py · righe 72-157"><span>{ }</span> Classe completa</button>
+  <template id="cod-documento"><pre class="codice-pieno"><span class="nr">72</span><span class="kw">@dataclass</span>
+<span class="nr">73</span><span class="kw">class</span> DatiDocumento:
+<span class="nr">74</span>    name: str
+<span class="nr">75</span>    surname: str
+<span class="nr">76</span>    surname_second: str | <span class="kw">None</span>  <span class="cm"># secondo cognome: c'è solo in esp_id</span>
+<span class="nr">77</span>    number: str | <span class="kw">None</span>
+<span class="nr">78</span>    birth_date: str
+<span class="nr">79</span>
+<span class="nr">80</span>
+<span class="nr">81</span><span class="kw">class</span> Documento:
+<span class="nr">82</span>    <span class="kw">def</span> __init__(<span class="sf">self</span>, tipo: str, numero: int) -&gt; <span class="kw">None</span>:
+<span class="nr">83</span>        <span class="cm"># identità del documento</span>
+<span class="nr">84</span>        <span class="sf">self</span>.tipo = tipo
+<span class="nr">85</span>        <span class="sf">self</span>.numero = numero
+<span class="nr">86</span>        <span class="cm"># le 3 fonti (la segmentata dopo: le serve doc_quad, che a sua volta usa path_foto)</span>
+<span class="nr">87</span>        <span class="sf">self</span>.path_template = CARTELLA_TEMPLATE / tipo / <span class="np">f"{numero:02d}.jpg"</span>
+<span class="nr">88</span>        <span class="sf">self</span>.path_foto = CARTELLA_FOTO / tipo / <span class="np">f"{numero:02d}.jpg"</span>
+<span class="nr">89</span>        <span class="cm"># informazioni sulla foto</span>
+<span class="nr">90</span>        <span class="sf">self</span>.condizione = <span class="sf">self</span>.condizione_di_scatto()
+<span class="nr">91</span>        <span class="sf">self</span>.doc_quad = <span class="sf">self</span>.leggi_doc_quad()
+<span class="nr">92</span>        <span class="sf">self</span>.path_foto_segmentata = <span class="sf">self</span>.trova_o_crea_segmentata()
+<span class="nr">93</span>        <span class="cm"># valori veri (dal template)</span>
+<span class="nr">94</span>        <span class="sf">self</span>.datidocumento = <span class="sf">self</span>.leggi_dati()
+<span class="nr">95</span>
+<span class="nr">96</span>    <span class="kw">def</span> condizione_di_scatto(<span class="sf">self</span>) -&gt; str:
+<span class="nr">97</span>        <span class="kw">for</span> intervallo, condizione <span class="kw">in</span> CONDIZIONI:
+<span class="nr">98</span>            <span class="kw">if</span> <span class="sf">self</span>.numero <span class="kw">in</span> intervallo:
+<span class="nr">99</span>                <span class="kw">return</span> condizione
+<span class="nr">100</span>        <span class="kw">raise</span> ValueError(<span class="np">f"numero fuori dalla tabella delle condizioni: {self.numero}"</span>)
+<span class="nr">101</span>
+<span class="nr">102</span>    <span class="kw">def</span> trova_o_crea_segmentata(<span class="sf">self</span>) -&gt; Path:
+<span class="nr">103</span>        path_foto_segmentata = CARTELLA_SEGMENTATE / <span class="np">f"{self.tipo}_{self.numero:02d}.png"</span>
+<span class="nr">104</span>        <span class="kw">if</span> <span class="kw">not</span> path_foto_segmentata.exists():
+<span class="nr">105</span>            segmenta(<span class="sf">self</span>)
+<span class="nr">106</span>        <span class="kw">return</span> path_foto_segmentata
+<span class="nr">107</span>
+<span class="nr">108</span>    <span class="kw">@staticmethod</span>
+<span class="nr">109</span>    <span class="kw">@lru_cache</span>
+<span class="nr">110</span>    <span class="kw">def</span> leggi_annotazioni(cartella_annotazioni: Path, tipo: str) -&gt; dict:
+<span class="nr">111</span>        <span class="cm"># statico: senza self la cache vale per tutti i documenti (un'apertura per file)</span>
+<span class="nr">112</span>        <span class="kw">with</span> open(cartella_annotazioni / <span class="np">f"{tipo}.json"</span>, encoding=<span class="np">"utf-8"</span>) <span class="kw">as</span> file:
+<span class="nr">113</span>            <span class="kw">return</span> json.load(file)
+<span class="nr">114</span>
+<span class="nr">115</span>    <span class="kw">def</span> leggi_doc_quad(<span class="sf">self</span>) -&gt; tuple[tuple[int, int], ...]:
+<span class="nr">116</span>        annotazioni_foto = <span class="sf">self</span>.leggi_annotazioni(CARTELLA_ANNOTAZIONI_FOTO, <span class="sf">self</span>.tipo)
+<span class="nr">117</span>        <span class="kw">for</span> voce <span class="kw">in</span> annotazioni_foto[<span class="np">"_via_img_metadata"</span>].values():
+<span class="nr">118</span>            <span class="kw">if</span> voce[<span class="np">"filename"</span>] == <span class="sf">self</span>.path_foto.name:
+<span class="nr">119</span>                <span class="kw">for</span> regione <span class="kw">in</span> voce[<span class="np">"regions"</span>]:
+<span class="nr">120</span>                    <span class="kw">if</span> regione[<span class="np">"region_attributes"</span>][<span class="np">"field_name"</span>] == <span class="np">"doc_quad"</span>:
+<span class="nr">121</span>                        forma = regione[<span class="np">"shape_attributes"</span>]
+<span class="nr">122</span>                        <span class="kw">return</span> tuple(zip(forma[<span class="np">"all_points_x"</span>], forma[<span class="np">"all_points_y"</span>], strict=True))
+<span class="nr">123</span>        <span class="kw">raise</span> ValueError(<span class="np">f"doc_quad non trovato per {self.path_foto}"</span>)
+<span class="nr">124</span>
+<span class="nr">125</span>    <span class="kw">def</span> leggi_dati(<span class="sf">self</span>) -&gt; DatiDocumento:
+<span class="nr">126</span>        annotazioni_template = <span class="sf">self</span>.leggi_annotazioni(CARTELLA_ANNOTAZIONI_TEMPLATE, <span class="sf">self</span>.tipo)
+<span class="nr">127</span>        <span class="kw">for</span> voce <span class="kw">in</span> annotazioni_template[<span class="np">"_via_img_metadata"</span>].values():
+<span class="nr">128</span>            <span class="kw">if</span> voce[<span class="np">"filename"</span>] == <span class="sf">self</span>.path_template.name:
+<span class="nr">129</span>                campi = {regione[<span class="np">"region_attributes"</span>][<span class="np">"field_name"</span>]: regione[<span class="np">"region_attributes"</span>].get(<span class="np">"value"</span>)
+<span class="nr">130</span>                         <span class="kw">for</span> regione <span class="kw">in</span> voce[<span class="np">"regions"</span>]}
+<span class="nr">131</span>                <span class="kw">return</span> DatiDocumento(name=campi[<span class="np">"name"</span>], surname=campi[<span class="np">"surname"</span>],
+<span class="nr">132</span>                                     surname_second=campi.get(<span class="np">"surname_second"</span>),
+<span class="nr">133</span>                                     number=campi.get(<span class="np">"number"</span>), birth_date=campi[<span class="np">"birth_date"</span>])
+<span class="nr">134</span>        <span class="kw">raise</span> ValueError(<span class="np">f"dati non trovati per {self.path_template}"</span>)
+<span class="nr">135</span>
+<span class="nr">136</span>    <span class="kw">@timer</span>
+<span class="nr">137</span>    <span class="kw">def</span> leggi_immagine(<span class="sf">self</span>, fonte: str) -&gt; np.ndarray:
+<span class="nr">138</span>        <span class="kw">if</span> fonte == <span class="np">"template"</span>:
+<span class="nr">139</span>            <span class="kw">return</span> plt.imread(<span class="sf">self</span>.path_template)[..., :3]  <span class="cm"># 5 template sono JPG CMYK: imread li dà in RGBA</span>
+<span class="nr">140</span>        <span class="kw">if</span> fonte == <span class="np">"foto"</span>:
+<span class="nr">141</span>            foto = plt.imread(<span class="sf">self</span>.path_foto)
+<span class="nr">142</span>            <span class="cm"># metà delle foto (Samsung) è salvata in orizzontale con EXIF "ruota di 90°", che imread ignora:</span>
+<span class="nr">143</span>            <span class="cm"># doc_quad è annotato sulla foto ruotata, quindi la ruotiamo noi (k=-1: senso orario)</span>
+<span class="nr">144</span>            <span class="kw">if</span> foto.shape[1] &gt; foto.shape[0]:
+<span class="nr">145</span>                foto = np.rot90(foto, k=-1)
+<span class="nr">146</span>            <span class="kw">return</span> foto
+<span class="nr">147</span>        <span class="kw">if</span> fonte == <span class="np">"segmentata"</span>:
+<span class="nr">148</span>            <span class="cm"># il PNG ha 4 canali (RGBA) e imread lo legge in float 0-1: lo riportiamo a uint8 0-255 come i JPG</span>
+<span class="nr">149</span>            <span class="kw">return</span> (plt.imread(<span class="sf">self</span>.path_foto_segmentata)[..., :3] * 255).astype(np.uint8)
+<span class="nr">150</span>        <span class="kw">raise</span> ValueError(<span class="np">f"fonte sconosciuta: {fonte}"</span>)
+<span class="nr">151</span>
+<span class="nr">152</span>    <span class="kw">def</span> __iter__(<span class="sf">self</span>) -&gt; Iterator[tuple[str, np.ndarray]]:
+<span class="nr">153</span>        <span class="cm"># for fonte, immagine in documento: una fonte alla volta, letta solo quando il ciclo la chiede</span>
+<span class="nr">154</span>        <span class="kw">for</span> fonte <span class="kw">in</span> FONTI:
+<span class="nr">155</span>            <span class="kw">yield</span> fonte, <span class="sf">self</span>.leggi_immagine(fonte)
+<span class="nr">156</span>
+<span class="nr">157</span></pre></template>
+</section>
+
+<section class="slide" id="omografia" data-note="Come ottengo la foto segmentata. [clic] Nella foto ho i quattro angoli del documento, annotati nel dataset, in ordine: alto sinistra, alto destra, basso destra, basso sinistra. [clic] Voglio portarli negli angoli di un rettangolo grande quanto il template. La trasformazione che lo fa è un'omografia, una matrice 3×3. [clic] Ha 8 incognite: ogni coppia di punti dà due equazioni lineari, quindi quattro angoli danno un sistema 8×8, che risolvo con np.linalg.solve.">
+  <div class="occhiello">La segmentazione</div>
+  <h2>Dai quattro angoli a un rettangolo</h2>
+  <div class="seg-fasi"><span class="ora"><b>1</b> omografia · dove va ogni angolo</span><i>→</i><span><b>2</b> raddrizza · da dove viene ogni pixel</span></div>
+  <div class="quad"><img src="img/omo_foto.jpg" alt="">
+    <svg width="560" height="490" class="f" data-passo="1">
+      <polygon class="poligono" points="40,118 485,40 520,450 80,432"/>
+      <g class="angolo"><circle cx="40" cy="118" r="20"/><text x="40" y="118">0</text></g>
+      <g class="angolo"><circle cx="485" cy="40" r="20"/><text x="485" y="40">1</text></g>
+      <g class="angolo"><circle cx="520" cy="450" r="20"/><text x="520" y="450">2</text></g>
+      <g class="angolo"><circle cx="80" cy="432" r="20"/><text x="80" y="432">3</text></g>
+    </svg></div>
+  <div class="freccia-h f" data-passo="2"><b>H</b><span>3 × 3</span></div>
+  <div class="rett f" data-passo="2"><img src="img/omo_segm.jpg" alt="">
+    <svg width="710" height="498">
+      <g class="angolo"><circle cx="0" cy="0" r="20"/><text x="0" y="0">0</text></g>
+      <g class="angolo"><circle cx="710" cy="0" r="20"/><text x="710" y="0">1</text></g>
+      <g class="angolo"><circle cx="710" cy="498" r="20"/><text x="710" y="498">2</text></g>
+      <g class="angolo"><circle cx="0" cy="498" r="20"/><text x="0" y="498">3</text></g>
+    </svg></div>
+  <div class="formule f" data-passo="3">
+    <div class="eq">x<sub>foto</sub> = (h₀x + h₁y + h₂) / (h₆x + h₇y + 1)<br>y<sub>foto</sub> = (h₃x + h₄y + h₅) / (h₆x + h₇y + 1)</div>
+    <p><b>4 coppie di punti → 8 equazioni</b> nelle 8 incognite h₀…h₇: un sistema lineare 8 × 8 risolto con <span class="mono" style="color:var(--fg)">np.linalg.solve</span>.</p>
+  </div>
+</section>
+
+<section class="slide" id="omocod" data-note="Fase uno nel codice: la funzione omografia, dentro segmenta. [clic] Scorro le quattro coppie di angoli insieme con zip, con strict uguale True: se le liste non avessero la stessa lunghezza avrei un errore invece di un risultato sbagliato. [clic] Ogni coppia dà due equazioni, una per la x e una per la y: sono le formule della slide prima, moltiplicate per il denominatore così diventano lineari nelle h. Quattro coppie, otto righe. [clic] Il sistema otto per otto lo risolve np.linalg.solve. [clic] Aggiungo h8 uguale a 1 e con reshape ottengo la matrice 3 per 3. [clic] Ultimo dettaglio: la calcolo dal rettangolo verso la foto, non al contrario. È proprio quella che serve alla fase due, che ragiona all'indietro.">
+  <div class="occhiello">Come è costruito · segmentazione</div>
+  <div class="an-tag">codice/dataset.py · segmenta() → omografia()</div>
+  <h2>Fase 1: quattro angoli, otto equazioni</h2>
+  <div class="due">
+<div class="codice"><span class="lc" data-luce="1"><span class="kw">def</span> omografia(da, a):</span><span class="lc" data-luce="1">    righe_a, termini_b = [], []</span><span class="lc" data-luce="1">    <span class="kw">for</span> (x, y), (x_a, y_a) <span class="kw">in</span> zip(da, a, strict=True):</span><span class="lc" data-luce="2">        righe_a.append([x, y, 1, 0, 0, 0, -x*x_a, -y*x_a])</span><span class="lc" data-luce="2">        righe_a.append([0, 0, 0, x, y, 1, -x*y_a, -y*y_a])</span><span class="lc" data-luce="2">        termini_b += [x_a, y_a]</span><span class="lc" data-luce="3">    h = <span class="np">np.linalg.solve</span>(<span class="np">np.array</span>(righe_a, dtype=float),</span><span class="lc" data-luce="3">                        <span class="np">np.array</span>(termini_b, dtype=float))</span><span class="lc" data-luce="4">    <span class="kw">return</span> <span class="np">np.append</span>(h, 1).reshape(3, 3)</span><span class="lc"> </span><span class="lc" data-luce="5">matrice = omografia(angoli_rettangolo, documento.doc_quad)</span><span class="lc" data-luce="5">segmentata = raddrizza(foto, matrice, altezza, larghezza)</span></div>
+    <div class="punti">
+      <div class="punto f" data-passo="1"><span class="n">01</span><p><b>Le 4 coppie di angoli</b><span><code>zip(..., strict=True)</code>: rettangolo e <code>doc_quad</code> nello stesso ordine</span></p></div>
+      <div class="punto f" data-passo="2"><span class="n">02</span><p><b>2 equazioni per coppia</b><span>una per x, una per y: in tutto 8 righe</span></p></div>
+      <div class="punto f" data-passo="3"><span class="n">03</span><p><b>Sistema 8 × 8</b><span><code>np.linalg.solve</code> trova h₀ … h₇</span></p></div>
+      <div class="punto f" data-passo="4"><span class="n">04</span><p><b>Matrice 3 × 3</b><span>h₈ = 1, poi <code>reshape(3, 3)</code></span></p></div>
+      <div class="punto f" data-passo="5"><span class="n">05</span><p><b>Dal rettangolo alla foto</b><span>il verso che serve alla fase 2, che va all'indietro</span></p></div>
+    </div>
+  </div>
+  <div class="seg-fasi"><span class="ora"><b>1</b> omografia · dove va ogni angolo</span><i>→</i><span><b>2</b> raddrizza · da dove viene ogni pixel</span></div>
+</section>
+
+<section class="slide" id="raddrizza" data-note="Poi la parte vettorizzata. Ragiono all'indietro: per ogni pixel del risultato mi chiedo da dove viene nella foto. Così ogni pixel ha un valore e non restano buchi. [clic] np.indices mi dà le coordinate di tutti i pixel del risultato insieme: per un documento albanese sono quasi 3 milioni. [clic] Applico l'omografia a questi array interi: sono operazioni elemento per elemento, niente cicli. [clic] Arrotondo al pixel più vicino con np.rint. [clic] Una maschera booleana tiene solo i punti che cadono dentro la foto, e con il fancy indexing copio tutti i colori in una riga sola. In totale 0,13 secondi, contro circa 1,4 con un ciclo pixel per pixel.">
+  <div class="occhiello">Come è costruito · segmentazione</div>
+  <div class="an-tag">codice/dataset.py · segmenta() → raddrizza()</div>
+  <h2>Fase 2: all'indietro, tutti i pixel insieme</h2>
+  <div class="seg-fasi"><span><b>1</b> omografia · dove va ogni angolo</span><i>→</i><span class="ora"><b>2</b> raddrizza · da dove viene ogni pixel</span></div>
+  <div class="due">
+<div class="codice"><span class="lc" data-luce="1">y, x = <span class="np">np.indices</span>((altezza, larghezza))</span><span class="lc" data-luce="2">den = H[2,0]*x + H[2,1]*y + H[2,2]</span><span class="lc" data-luce="2">x_foto = (H[0,0]*x + H[0,1]*y + H[0,2]) / den</span><span class="lc" data-luce="2">y_foto = (H[1,0]*x + H[1,1]*y + H[1,2]) / den</span><span class="lc" data-luce="3">colonne = <span class="np">np.rint</span>(x_foto).astype(int)</span><span class="lc" data-luce="3">righe = <span class="np">np.rint</span>(y_foto).astype(int)</span><span class="lc" data-luce="4">dentro = (righe &gt;= 0) &amp; (righe &lt; alt_foto) \</span><span class="lc" data-luce="4">       &amp; (colonne &gt;= 0) &amp; (colonne &lt; larg_foto)</span><span class="lc" data-luce="4">risultato[dentro] = foto[righe[dentro], colonne[dentro]]</span></div>
+    <div class="punti">
+      <div class="punto f" data-passo="1"><span class="n">01</span><p><b>Coordinate di ogni pixel</b><span><code>np.indices</code>: ~3 milioni di posizioni, in due array</span></p></div>
+      <div class="punto f" data-passo="2"><span class="n">02</span><p><b>Dove cade nella foto</b><span>l'omografia su array interi, elemento per elemento</span></p></div>
+      <div class="punto f" data-passo="3"><span class="n">03</span><p><b>Pixel più vicino</b><span><code>np.rint</code> arrotonda le coordinate</span></p></div>
+      <div class="punto f" data-passo="4"><span class="n">04</span><p><b>Maschera e fancy indexing</b><span>una riga copia tutti i colori: 0,13 s invece di ~1,4 s</span></p></div>
+    </div>
+  </div>
+  <button class="btn-struttura" data-codice="cod-segmenta" data-didascalia="codice/dataset.py · righe 159-199"><span>{ }</span> segmenta() completa</button>
+  <template id="cod-segmenta"><pre class="codice-pieno"><span class="nr">159</span><span class="kw">def</span> segmenta(documento: Documento) -&gt; <span class="kw">None</span>:
+<span class="nr">160</span>    <span class="np">""</span><span class="np">"Ritaglia e raddrizza il documento nella foto con i 4 angoli di doc_quad e lo salva in PNG."</span><span class="np">""</span>
+<span class="nr">161</span>
+<span class="nr">162</span>    <span class="kw">def</span> dimensioni_template(path_template: Path) -&gt; tuple[int, int]:
+<span class="nr">163</span>        altezza, larghezza = plt.imread(path_template).shape[:2]
+<span class="nr">164</span>        <span class="kw">return</span> altezza, larghezza
+<span class="nr">165</span>
+<span class="nr">166</span>    <span class="kw">def</span> omografia(da: list[tuple[int, int]], a: tuple[tuple[int, int], ...]) -&gt; np.ndarray:
+<span class="nr">167</span>        <span class="cm"># matrice 3x3 che porta ogni punto di "da" nel punto corrispondente di "a":</span>
+<span class="nr">168</span>        <span class="cm"># 4 coppie di punti -&gt; 8 equazioni lineari nelle 8 incognite h0..h7 (h8 = 1)</span>
+<span class="nr">169</span>        righe_a, termini_b = [], []
+<span class="nr">170</span>        <span class="kw">for</span> (x, y), (x_a, y_a) <span class="kw">in</span> zip(da, a, strict=True):
+<span class="nr">171</span>            righe_a.append([x, y, 1, 0, 0, 0, -x * x_a, -y * x_a])
+<span class="nr">172</span>            righe_a.append([0, 0, 0, x, y, 1, -x * y_a, -y * y_a])
+<span class="nr">173</span>            termini_b += [x_a, y_a]
+<span class="nr">174</span>        h = np.linalg.solve(np.array(righe_a, dtype=float), np.array(termini_b, dtype=float))
+<span class="nr">175</span>        <span class="kw">return</span> np.append(h, 1).reshape(3, 3)
+<span class="nr">176</span>
+<span class="nr">177</span>    <span class="kw">def</span> raddrizza(foto: np.ndarray, matrice: np.ndarray, altezza: int, larghezza: int) -&gt; np.ndarray:
+<span class="nr">178</span>        <span class="cm"># all'indietro: per ogni pixel del risultato, dove cade nella foto (tutti insieme, senza cicli)</span>
+<span class="nr">179</span>        y, x = np.indices((altezza, larghezza))
+<span class="nr">180</span>        den = matrice[2, 0] * x + matrice[2, 1] * y + matrice[2, 2]
+<span class="nr">181</span>        x_foto = (matrice[0, 0] * x + matrice[0, 1] * y + matrice[0, 2]) / den
+<span class="nr">182</span>        y_foto = (matrice[1, 0] * x + matrice[1, 1] * y + matrice[1, 2]) / den
+<span class="nr">183</span>        <span class="cm"># vicino più prossimo: arrotondo le coordinate al pixel intero più vicino</span>
+<span class="nr">184</span>        colonne = np.rint(x_foto).astype(int)
+<span class="nr">185</span>        righe = np.rint(y_foto).astype(int)
+<span class="nr">186</span>        <span class="cm"># maschera: i punti che cadono dentro la foto (gli altri restano neri)</span>
+<span class="nr">187</span>        dentro = (righe &gt;= 0) &amp; (righe &lt; foto.shape[0]) &amp; (colonne &gt;= 0) &amp; (colonne &lt; foto.shape[1])
+<span class="nr">188</span>        risultato = np.zeros((altezza, larghezza, 3), dtype=foto.dtype)
+<span class="nr">189</span>        risultato[dentro] = foto[righe[dentro], colonne[dentro]]
+<span class="nr">190</span>        <span class="kw">return</span> risultato
+<span class="nr">191</span>
+<span class="nr">192</span>    foto = documento.leggi_immagine(<span class="np">"foto"</span>)
+<span class="nr">193</span>    altezza, larghezza = dimensioni_template(documento.path_template)
+<span class="nr">194</span>    <span class="cm"># angoli del rettangolo nello stesso ordine di doc_quad: alto-sx, alto-dx, basso-dx, basso-sx</span>
+<span class="nr">195</span>    angoli_rettangolo = [(0, 0), (larghezza - 1, 0), (larghezza - 1, altezza - 1), (0, altezza - 1)]
+<span class="nr">196</span>    matrice = omografia(angoli_rettangolo, documento.doc_quad)
+<span class="nr">197</span>    segmentata = raddrizza(foto, matrice, altezza, larghezza)
+<span class="nr">198</span>    CARTELLA_SEGMENTATE.mkdir(parents=True, exist_ok=True)
+<span class="nr">199</span>    plt.imsave(CARTELLA_SEGMENTATE / <span class="np">f"{documento.tipo}_{documento.numero:02d}.png"</span>, segmentata)</pre></template>
+</section>
+
+<section class="slide" id="media" data-note="La sfocatura. L'idea è semplice: ogni pixel diventa una media pesata dei pixel intorno. [clic] Qui ci sono i pixel veri della lettera N di un passaporto serbo, ingranditi. Il riquadro è la finestra dei vicini che contribuiscono a un pixel. [clic] I pesi seguono una campana di Gauss: il pixel centrale pesa di più, quelli lontani sempre meno, e la somma dei pesi è 1, così l'immagine non diventa più chiara né più scura. [clic] Facendo questa media per ogni pixel, i bordi netti della lettera si ammorbidiscono: è la sfocatura.">
+  <div class="occhiello">La sfocatura · 1</div>
+  <h2>Ogni pixel diventa una media pesata dei vicini</h2>
+  <div class="griglia f" data-passo="1" id="g-orig"></div>
+  <div class="finestra f" data-passo="1"></div>
+  <div class="etichetta-g f" data-passo="1" style="left:130px; top:890px; width:546px">pixel veri della «N» di Nastasić</div>
+  <div class="opera f" data-passo="2" style="left:706px; top:570px">×</div>
+  <div class="griglia f" data-passo="2" id="g-pesi"></div>
+  <div class="etichetta-g f" data-passo="2" style="left:790px; top:760px; width:338px">pesi gaussiani · somma 1</div>
+  <div class="opera f" data-passo="3" style="left:1160px; top:570px">=</div>
+  <div class="griglia f" data-passo="3" id="g-sfoc"></div>
+  <div class="etichetta-g f" data-passo="3" style="left:1244px; top:890px; width:546px">la stessa «N», sfocata</div>
+  <p class="formula-m f" data-passo="2"><span class="mono">nuovo(x, y) = Σ peso(i, j) · pixel(x+i, y+j)</span> <span>&nbsp; il centro pesa di più, i vicini lontani quasi nulla</span></p>
+</section>
+
+<section class="slide" id="sigma" data-note="Quanto lontano guardare lo decide sigma, la deviazione standard della campana, in pixel. Il raggio del nucleo è 3 sigma: oltre, i pesi sono trascurabili. [clic] Con sigma 3 la media coinvolge 19 pixel per lato e il testo è ancora leggibile. [clic] Con sigma 6, raggio 3 per 6 uguale 18: da meno 18 a più 18, centro compreso, sono 37 pesi; in generale 2 per raggio più 1. Perché 3 sigma? È la regola 68, 95, 99,7 della normale: tra meno 3 sigma e più 3 sigma c'è il 99,7 per cento della campana, e a 3 sigma un vicino pesa circa l'1 per cento del centro. Andare a 4 sigma porterebbe i pesi da 37 a 49, un terzo di calcoli in più, per lo 0,3 per cento: invisibile dopo l'arrotondamento a uint8. E alla fine normalizzo i pesi a somma 1, così quello che taglio non scurisce l'immagine. Le lettere si impastano ma si riconoscono. [clic] Con sigma 12, 73 pesi: la campana è larga e il testo è quasi illeggibile. È questo il livello a cui il modello comincia ad astenersi, ma spesso inventa.">
+  <div class="occhiello">La sfocatura · 2</div>
+  <h2>σ decide quanto lontano guardare</h2>
+  <div class="seg-fasi"><span class="ora"><b>1</b> nucleo · quanto pesa ogni vicino</span><i>→</i><span><b>2</b> np.pad e somme spostate · un asse</span><i>→</i><span><b>3</b> separabile · righe, poi colonne</span></div>
+  <svg id="curve" width="1660" height="360" viewBox="0 0 1660 360"></svg>
+  <div class="campi3">
+    <figure class="f" data-passo="1"><img src="img/sig_s3.png" alt=""><figcaption><b style="color:#7fd6ff">σ = 3</b> · raggio 9 · 19 pesi per lato</figcaption></figure>
+    <figure class="f" data-passo="2"><img src="img/sig_s6.png" alt=""><figcaption><b style="color:var(--accent)">σ = 6</b> · raggio 18 · 37 pesi</figcaption></figure>
+    <figure class="f" data-passo="3"><img src="img/sig_s12.png" alt=""><figcaption><b style="color:var(--err)">σ = 12</b> · raggio 36 · 73 pesi</figcaption></figure>
+  </div>
+  <p class="da-dove f" data-passo="2" data-ritardo="1"><b>pesi = 2 · ⌈3σ⌉ + 1</b><span>con 4σ: +33% di calcoli per lo 0,3%</span><span class="es">σ = 6 → raggio 18 → da −18 a +18 → 18 + 1 + 18 = <em>37</em></span></p>
+</section>
+
+<section class="slide" id="sfoc12" data-note="Il codice segue le tre fasi. Fase uno, il nucleo: i pesi della campana di Gauss da meno 3 sigma a più 3 sigma, calcolati tutti insieme con np.arange e np.exp, e divisi per la somma, così l'immagine non schiarisce né scurisce. [clic] Fase due. Ai bordi mancano dei vicini, e qui entra np.pad. Allarga l'array di raggio pixel per parte, solo lungo l'asse che sto sfocando: margini vale zero zero sugli altri assi. Con mode reflect i valori aggiunti sono lo specchio dell'interno, senza ripetere il pixel del bordo: la riga 10 20 30 40 50 diventa 30 20, poi la riga, poi 40 30. Così anche il primo pixel ha i suoi vicini e il bordo non diventa nero. [clic] Poi il ciclo è sui pesi, non sui pixel. Al giro s prendo con uno slice la finestra estesa da s a s più lunghezza: è una vista, non una copia, e corrisponde all'immagine spostata di s. La moltiplico per il peso s e la sommo. Dopo l'ultimo giro ogni pixel è la media pesata dei suoi vicini. Con sigma 6 i giri sono 37, contro milioni di pixel.">
+  <div class="occhiello">Come è costruito · sfocatura</div>
+  <div class="an-tag">codice/sfocatura.py · sfoca() → nucleo_gaussiano(), convolvi_lungo_asse()</div>
+  <h2>Fasi 1 e 2: i pesi, poi np.pad e le somme</h2>
+  <div class="seg-fasi"><span class="ora"><b>1</b> nucleo · quanto pesa ogni vicino</span><i>→</i><span class="ora"><b>2</b> np.pad e somme spostate · un asse</span><i>→</i><span><b>3</b> separabile · righe, poi colonne</span></div>
+  <div class="codice cod-sfoc cod-12"><span class="lc" data-luce="1"><span class="kw">def</span> nucleo_gaussiano(sigma):</span><span class="lc" data-luce="1">    raggio = math.ceil(3 * sigma)</span><span class="lc" data-luce="1">    x = <span class="np">np.arange</span>(-raggio, raggio + 1)</span><span class="lc" data-luce="1">    pesi = <span class="np">np.exp</span>(-(x ** 2) / (2 * sigma ** 2))</span><span class="lc" data-luce="1">    <span class="kw">return</span> pesi / pesi.sum()</span><span class="lc"> </span><span class="lc" data-luce="2"><span class="kw">def</span> convolvi_lungo_asse(immagine, nucleo, asse):</span><span class="lc" data-luce="2">    raggio = len(nucleo) // 2</span><span class="lc" data-luce="2">    margini = [(0, 0)] * immagine.ndim</span><span class="lc" data-luce="2">    margini[asse] = (raggio, raggio)</span><span class="lc" data-luce="2">    estesa = <span class="np">np.pad</span>(immagine, margini, mode=<span class="np">"reflect"</span>)</span><span class="lc" data-luce="3">    lunghezza = immagine.shape[asse]</span><span class="lc" data-luce="3">    risultato = <span class="np">np.zeros</span>(immagine.shape, dtype=np.float32)</span><span class="lc" data-luce="3">    finestra = [slice(None)] * immagine.ndim</span><span class="lc" data-luce="3">    <span class="kw">for</span> spostamento, peso <span class="kw">in</span> enumerate(nucleo):</span><span class="lc" data-luce="3">        finestra[asse] = slice(spostamento, spostamento + lunghezza)</span><span class="lc" data-luce="3">        risultato += peso * estesa[tuple(finestra)]</span><span class="lc" data-luce="3">    <span class="kw">return</span> risultato</span></div>
+  <div class="pad-demo">
+    <div class="f" data-passo="2"><div class="pad-tit">np.pad(riga, 2, mode="reflect")</div><div class="pad-celle"><b class="m">30</b><b class="m">20</b><b class="">10</b><b class="">20</b><b class="">30</b><b class="">40</b><b class="">50</b><b class="m">40</b><b class="m">30</b></div>
+      <p class="pad-nota">aggiunge <b>raggio</b> valori per parte, <b>specchiati</b> senza ripetere il bordo: anche il primo pixel ha i suoi vicini</p></div>
+    <div class="f" data-passo="3"><div class="pad-tit">estesa[s : s + 5] · nucleo di 5 pesi</div><div class="pad-giro"><span>giro 0 · peso<sub>0</sub></span><div class="pad-celle"><b class="m">30</b><b class="m">20</b><b class="">10</b><b class="">20</b><b class="">30</b><b class=" fuori">40</b><b class=" fuori">50</b><b class="m fuori">40</b><b class="m fuori">30</b></div></div><div class="pad-giro"><span>giro 1 · peso<sub>1</sub></span><div class="pad-celle"><b class="m fuori">30</b><b class="m">20</b><b class="">10</b><b class="">20</b><b class="">30</b><b class="">40</b><b class=" fuori">50</b><b class="m fuori">40</b><b class="m fuori">30</b></div></div><div class="pad-giro"><span>giro 2 · peso<sub>2</sub></span><div class="pad-celle"><b class="m fuori">30</b><b class="m fuori">20</b><b class="">10</b><b class="">20</b><b class="">30</b><b class="">40</b><b class="">50</b><b class="m fuori">40</b><b class="m fuori">30</b></div></div><div class="pad-giro"><span>giro 3 · peso<sub>3</sub></span><div class="pad-celle"><b class="m fuori">30</b><b class="m fuori">20</b><b class=" fuori">10</b><b class="">20</b><b class="">30</b><b class="">40</b><b class="">50</b><b class="m">40</b><b class="m fuori">30</b></div></div><div class="pad-giro"><span>giro 4 · peso<sub>4</sub></span><div class="pad-celle"><b class="m fuori">30</b><b class="m fuori">20</b><b class=" fuori">10</b><b class=" fuori">20</b><b class="">30</b><b class="">40</b><b class="">50</b><b class="m">40</b><b class="m">30</b></div></div>
+      <p class="pad-nota">ogni giro è una <b>vista</b> spostata di un passo, × il suo peso, sommata a <code>risultato</code></p></div>
+  </div>
+</section>
+
+<section class="slide" id="separabile" data-note="Fase tre: sfoca mette insieme i pezzi. [clic] Con sigma zero restituisce l'immagine così com'è: è la condizione di controllo. [clic] Converte in float32, per non perdere i decimali delle medie, e sfoca lungo le righe, asse 1: la sfocatura è solo orizzontale. [clic] Poi sfoca il risultato lungo le colonne, asse 0. Le due passate insieme danno esattamente la gaussiana 2D, perché la gaussiana è separabile: con sigma 6 sono 74 pesi per pixel invece di 1369. Il disegnino lo fa vedere su un solo puntino: le righe lo spalmano in una lineetta, le colonne spalmano la lineetta in una macchia, che è proprio la macchia della gaussiana 2D. [clic] Infine arrotonda, taglia tra 0 e 255 con np.clip e torna a uint8, come un'immagine normale.">
+  <div class="occhiello">Come è costruito · sfocatura</div>
+  <div class="an-tag">codice/sfocatura.py · sfoca()</div>
+  <h2>Fase 3: righe, poi colonne</h2>
+  <div class="seg-fasi"><span><b>1</b> nucleo · quanto pesa ogni vicino</span><i>→</i><span><b>2</b> np.pad e somme spostate · un asse</span><i>→</i><span class="ora"><b>3</b> separabile · righe, poi colonne</span></div>
+  <div class="codice cod-sfoc cod-3"><span class="lc" data-luce="1"><span class="kw">if</span> sigma == 0:</span><span class="lc" data-luce="1">    <span class="kw">return</span> immagine</span><span class="lc" data-luce="2">nucleo = nucleo_gaussiano(sigma)</span><span class="lc" data-luce="2">righe = convolvi_lungo_asse(immagine.astype(np.float32),</span><span class="lc" data-luce="2">                            nucleo, asse=1)   <span class="cm"># orizzontale</span></span><span class="lc" data-luce="3">colonne = convolvi_lungo_asse(righe, nucleo, asse=0)  <span class="cm"># verticale</span></span><span class="lc" data-luce="4"><span class="kw">return</span> <span class="np">np.clip</span>(<span class="np">np.round</span>(colonne), 0, 255).astype(np.uint8)</span></div>
+  <div class="punti punti-3">
+    <div class="punto f" data-passo="1"><span class="n">01</span><p><b>σ = 0 è il controllo</b><span>l'immagine torna identica</span></p></div>
+    <div class="punto f" data-passo="2"><span class="n">02</span><p><b>Righe, asse = 1</b><span>in <code>float32</code>, per non perdere i decimali</span></p></div>
+    <div class="punto f" data-passo="3"><span class="n">03</span><p><b>Colonne, asse = 0</b><span>la stessa funzione sul risultato</span></p></div>
+    <div class="punto f" data-passo="4"><span class="n">04</span><p><b>Di nuovo uint8</b><span><code>np.round</code>, <code>np.clip</code> tra 0 e 255</span></p></div>
+  </div>
+  <div class="lato-sfoc">
+    <figure class="f" data-passo="2"><img src="img/sep_righe.png" alt=""><figcaption><b>solo righe</b> · asse = 1</figcaption></figure>
+    <figure class="f" data-passo="3"><img src="img/sep_entrambe.png" alt=""><figcaption><b>righe + colonne</b> · uguale alla gaussiana 2D</figcaption></figure>
+    <div class="puntino"><figure class="f" data-passo="1"><div class="pg"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b style="--a:1.00">16</b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></div><figcaption>un puntino</figcaption></figure><i class="f" data-passo="2">→</i><figure class="f" data-passo="2"><div class="pg"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b style="--a:0.25">4</b><b style="--a:0.50">8</b><b style="--a:0.25">4</b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></div><figcaption>dopo le righe</figcaption></figure><i class="f" data-passo="3">→</i><figure class="f" data-passo="3"><div class="pg"><b></b><b></b><b></b><b></b><b></b><b></b><b style="--a:0.20">1</b><b style="--a:0.20">2</b><b style="--a:0.20">1</b><b></b><b></b><b style="--a:0.20">2</b><b style="--a:0.25">4</b><b style="--a:0.20">2</b><b></b><b></b><b style="--a:0.20">1</b><b style="--a:0.20">2</b><b style="--a:0.20">1</b><b></b><b></b><b></b><b></b><b></b><b></b></div><figcaption>dopo le colonne</figcaption></figure></div>
+    <p class="conto f" data-passo="3" data-ritardo="2"><b>74</b> pesi invece di <b style="color:var(--dim)">1369</b><span>σ = 6: 37 + 37 in fila, invece del quadrato 37 × 37</span></p>
+  </div>
+  <button class="btn-struttura" data-codice="cod-sfoca" data-didascalia="codice/sfocatura.py · righe 8-40"><span>{ }</span> sfoca() completa</button>
+  <template id="cod-sfoca"><pre class="codice-pieno"><span class="nr">8</span><span class="kw">@timer</span>
+<span class="nr">9</span><span class="kw">def</span> sfoca(immagine: np.ndarray, sigma: float) -&gt; np.ndarray:
+<span class="nr">10</span>    <span class="np">"""Sfoca un'immagine uint8 con un filtro gaussiano di deviazione standard sigma (in pixel); con sigma = 0 la restituisce così com'è."""</span>
+<span class="nr">11</span>
+<span class="nr">12</span>    <span class="kw">def</span> nucleo_gaussiano(sigma: float) -&gt; np.ndarray:
+<span class="nr">13</span>        <span class="cm"># pesi della campana di Gauss da -3σ a +3σ, normalizzati a somma 1 (l'immagine non schiarisce né scurisce)</span>
+<span class="nr">14</span>        raggio = math.ceil(3 * sigma)
+<span class="nr">15</span>        x = np.arange(-raggio, raggio + 1)
+<span class="nr">16</span>        pesi = np.exp(-(x ** 2) / (2 * sigma ** 2))
+<span class="nr">17</span>        <span class="kw">return</span> pesi / pesi.sum()
+<span class="nr">18</span>
+<span class="nr">19</span>    <span class="kw">def</span> convolvi_lungo_asse(immagine: np.ndarray, nucleo: np.ndarray, asse: int) -&gt; np.ndarray:
+<span class="nr">20</span>        <span class="cm"># media pesata dei vicini lungo un solo asse (0 = verticale, 1 = orizzontale), bordi specchiati</span>
+<span class="nr">21</span>        raggio = len(nucleo) // 2
+<span class="nr">22</span>        margini = [(0, 0)] * immagine.ndim
+<span class="nr">23</span>        margini[asse] = (raggio, raggio)
+<span class="nr">24</span>        estesa = np.pad(immagine, margini, mode=<span class="np">"reflect"</span>)
+<span class="nr">25</span>        lunghezza = immagine.shape[asse]
+<span class="nr">26</span>        risultato = np.zeros(immagine.shape, dtype=np.float32)
+<span class="nr">27</span>        finestra = [slice(<span class="kw">None</span>)] * immagine.ndim
+<span class="nr">28</span>        <span class="cm"># il ciclo è sui pesi (una ventina), non sui pixel: ogni giro somma tutta l'immagine spostata di un passo</span>
+<span class="nr">29</span>        <span class="kw">for</span> spostamento, peso <span class="kw">in</span> enumerate(nucleo):
+<span class="nr">30</span>            finestra[asse] = slice(spostamento, spostamento + lunghezza)
+<span class="nr">31</span>            risultato += np.float32(peso) * estesa[tuple(finestra)]
+<span class="nr">32</span>        <span class="kw">return</span> risultato
+<span class="nr">33</span>
+<span class="nr">34</span>    <span class="kw">if</span> sigma == 0:
+<span class="nr">35</span>        <span class="kw">return</span> immagine
+<span class="nr">36</span>    <span class="cm"># filtro separabile: prima le righe, poi le colonne (74 operazioni per pixel invece di 1369 con σ = 6)</span>
+<span class="nr">37</span>    nucleo = nucleo_gaussiano(sigma)
+<span class="nr">38</span>    righe = convolvi_lungo_asse(immagine.astype(np.float32), nucleo, asse=1)
+<span class="nr">39</span>    colonne = convolvi_lungo_asse(righe, nucleo, asse=0)
+<span class="nr">40</span>    <span class="kw">return</span> np.clip(np.round(colonne), 0, 255).astype(np.uint8)</pre></template>
+</section>
+
+<section class="slide" id="laplaciano" data-note="Sigma dice quanta sfocatura aggiungo io, ma la foto da telefono parte già meno nitida del template. Per confrontare le tre forme serve una misura della nitidezza dell'immagine che il modello riceve davvero: la varianza del Laplaciano. [clic] Prima porto l'immagine in grigio, con una media pesata dei tre canali fatta come prodotto matrice-vettore con la chiocciola. [clic] Poi il Laplaciano: per ogni pixel, la somma dei quattro vicini meno quattro volte il centro. Nelle zone uniformi fa zero, sui bordi delle lettere è grande: qui a destra si vede, il cognome si accende. Lo calcolo con lo slicing, cinque viste dell'immagine spostate, senza cicli. I vicini sono a 4 pixel: con quelli adiacenti misurerei il rumore tra pixel, non le lettere. [clic] Infine la varianza, in log10: sullo stesso passaporto serbo passa da 4,18 a sigma 0, a 1,41 a sigma 6, a 0,32 a sigma 12. Il valore è salvato per ogni chiamata al modello.">
+  <div class="occhiello">Come è costruito · nitidezza</div>
+  <div class="an-tag">codice/sfocatura.py · varianza_laplaciano()</div>
+  <h2>Quanto è nitida? La varianza del Laplaciano</h2>
+  <div class="lap-sx">
+    <div class="lap-testa"><span></span><span>immagine</span><span>|Laplaciano|</span><span>log₁₀ var</span></div>
+    <div class="lap-riga"><span class="lap-s" style="color:var(--fg)">σ = 0</span><img class="f" data-passo="1" src="img/lap_img_s0.png" alt=""><img class="f" data-passo="2" src="img/lap_map_s0.png" alt=""><b class="f" data-passo="3" style="color:var(--fg)">4,18</b></div>
+    <div class="lap-riga"><span class="lap-s" style="color:var(--accent)">σ = 6</span><img class="f" data-passo="1" src="img/lap_img_s6.png" alt=""><img class="f" data-passo="2" src="img/lap_map_s6.png" alt=""><b class="f" data-passo="3" style="color:var(--accent)">1,41</b></div>
+    <div class="lap-riga"><span class="lap-s" style="color:var(--err)">σ = 12</span><img class="f" data-passo="1" src="img/lap_img_s12.png" alt=""><img class="f" data-passo="2" src="img/lap_map_s12.png" alt=""><b class="f" data-passo="3" style="color:var(--err)">0,32</b></div>
+    <p class="lap-fonte">srb_passport 21 · valori calcolati con <code>varianza_laplaciano</code> sull'intero template</p>
+  </div>
+  <div class="lap-dx">
+    <div class="codice cod-lap"><span class="lc" data-luce="1">grigio = immagine.astype(np.float64) @ [0.299, 0.587, 0.114]</span><span class="lc" data-luce="2">p = 4  <span class="cm"># vicini a 4 pixel</span></span><span class="lc" data-luce="2">lap = (grigio[:-2*p, p:-p] + grigio[2*p:, p:-p]   <span class="cm"># su, giù</span></span><span class="lc" data-luce="2">     + grigio[p:-p, :-2*p] + grigio[p:-p, 2*p:]   <span class="cm"># sx, dx</span></span><span class="lc" data-luce="2">     - 4 * grigio[p:-p, p:-p])                    <span class="cm"># centro</span></span><span class="lc" data-luce="3"><span class="kw">return</span> float(<span class="np">np.log10</span>(lap.var()))</span></div>
+    <div class="lap-stencil f" data-passo="2"><div class="pg3"><b></b><b>+1</b><b></b><b>+1</b><b class="c">−4</b><b>+1</b><b></b><b>+1</b><b></b></div>
+      <p><b>zona uniforme → 0</b><span>bordo di una lettera → valore grande</span><span>i vicini sono a 4 pixel: misura le lettere, non il rumore</span></p></div>
+    <p class="lap-perche f" data-passo="3"><b>Perché serve</b> σ dice quanto sfoco io; la foto parte già meno nitida. L'indice misura la nitidezza <b>vera</b> di ciò che il modello riceve, ed è salvato in <code>chiamate</code>.</p>
+  </div>
+</section>
+
+<section class="slide" id="numpy" data-note="Le operazioni sulle immagini le ho scritte a mano in NumPy, senza OpenCV, e qui si vede perché la vettorizzazione conta. [clic] La sfocatura di una foto intera: 4,5 secondi in NumPy, circa 11 minuti stimati con cicli Python. Qui lavorano due idee insieme. La prima è di algoritmo: la gaussiana è un filtro separabile, quindi sfoco prima le righe e poi le colonne, 74 pesi per pixel invece di 1369. La seconda è la vettorizzazione: il ciclo è sui 37 pesi del nucleo, e ogni passo lavora su tutta l'immagine con viste spostate. Senza, i 25 minuti di sfocatura della run sarebbero diventati quasi tre giorni. [clic] La segmentazione: omografia risolvendo un sistema 8×8 con np.linalg.solve, poi tutte le coordinate in un colpo con np.indices e fancy indexing.">
+  <div class="occhiello">Come è costruito · NumPy</div>
+  <h2>La vettorizzazione rende l'esperimento fattibile</h2>
+  <div class="gara">
+    <div class="corsa f" data-passo="1">
+      <div class="cosa"><b>Sfocatura di una foto</b><span>filtro separabile (74 pesi invece di 1369) e ciclo sui pesi, non sui 9 milioni di pixel</span></div>
+      <div class="corsie"><div class="corsia lenta" style="--w:100%"><i></i><em>cicli Python ≈ 11 min</em></div>
+        <div class="corsia veloce" style="--w:0.7%"><i></i><em>NumPy 4,5 s</em></div></div>
+      <div class="fattore">150×</div>
+    </div>
+    <div class="corsa f" data-passo="2">
+      <div class="cosa"><b>Segmentazione</b><span>np.linalg.solve, np.indices, fancy indexing</span></div>
+      <div class="corsie"><div class="corsia lenta" style="--w:100%"><i></i><em>ciclo pixel per pixel ≈ 1,4 s</em></div>
+        <div class="corsia veloce" style="--w:9.3%"><i></i><em>NumPy 0,13 s</em></div></div>
+      <div class="fattore">11×</div>
+    </div>
+  </div>
+  
+</section>
+
+<section class="slide" id="database" data-note="I risultati vanno in un database DuckDB con due tabelle. [clic] chiamate ha una riga per immagine inviata al modello: documento, forma, sigma, nitidezza, com'è andata la chiamata, la durata di ogni fase e le quote degli esiti. [clic] campi ha una riga per campo letto: valore vero, valore letto ed esito. [clic] Sono collegate da id_chiamata, uno a molti: ogni chiamata ha quattro campi, tre per l'unico documento senza numero. 576 righe da una parte, 2295 dall'altra. [clic] Le righe passano da DataFrame pandas e entrano con INSERT BY NAME, che abbina le colonne per nome.">
+  <div class="occhiello">Come è costruito · database</div>
+  <div class="an-tag">codice/database.py</div>
+  <h2>Due tabelle, uno a molti</h2>
+  <div class="tabelle">
+    <div class="tabella f" data-passo="1"><h3>chiamate <small>576 righe</small></h3><ul>
+      <li class="k">id_chiamata <span>chiave</span></li><li>tipo, numero, condizione</li><li>fonte, sigma, nitidezza</li>
+      <li>status, errore</li><li>sfoca_s, interroga_llm_s, … <span>tempi da @timer</span></li><li>quota_corretto, quota_astensione, quota_errore</li></ul></div>
+    <div class="relazione f" data-passo="3"><b>1 → N</b><i></i><span>id_chiamata</span></div>
+    <div class="tabella f" data-passo="2"><h3>campi <small>2295 righe</small></h3><ul>
+      <li class="k">id_chiamata <span>collega alla chiamata</span></li><li>campo</li><li>valore_vero</li><li>valore_letto</li><li>esito <span>corretto · astensione · errore</span></li></ul></div>
+  </div>
+  <div class="sql f" data-passo="4">
+<div class="codice">INSERT INTO campi BY NAME SELECT * FROM tabella</div>
+    <p><b>DataFrame pandas → DuckDB</b>, un documento alla volta; le quote degli esiti con <span class="mono" style="color:var(--fg)">pd.crosstab</span>.</p>
+  </div>
+</section>
+
+<section class="slide divisore con-grafici" id="fase4" data-note="Quarta parte, i risultati. Durante la run confronto.py giudica ogni campo: corretto, astensione o errore, e lo salva. A run finita analisi.py riapre il database in sola lettura e calcola le metriche da lì, senza richiamare il modello. [clic] Ogni funzione risponde a una domanda: come cambiano gli esiti con sigma, con tabella_esiti, cioè groupby, value_counts normalizzato e unstack; se il modello sa di non sapere, con metriche_epistemiche; se il ritaglio aiuta sullo stesso documento, con un confronto appaiato fatto con pivot_table; e dove va il tempo, dalle durate misurate dal decoratore timer. Questi sono i grafici matplotlib che produce; nelle slide seguenti li ho ridisegnati.">
+  <div class="fase-n">04</div>
+  <h2 class="fase-t">I risultati</h2>
+  <p class="fase-d">Mentre la run gira, <code>confronto.py</code> giudica ogni campo letto. Solo a run finita <code>analisi.py</code> riapre i dati salvati e ne ricava le metriche, con tabelle pandas e grafici matplotlib.</p>
+  <div class="an-griglia">
+    <figure class="f" data-passo="1"><img src="img/an_esiti_sigma.png" alt=""><figcaption><b>Esiti al crescere di σ?</b> tabella_esiti</figcaption></figure>
+    <figure class="f" data-passo="1" data-ritardo="1"><img src="img/an_epistemico.png" alt=""><figcaption><b>Sa di non sapere?</b> metriche_epistemiche</figcaption></figure>
+    <figure class="f" data-passo="1" data-ritardo="2"><img src="img/an_ritaglio.png" alt=""><figcaption><b>Il ritaglio aiuta?</b> confronto_appaiato</figcaption></figure>
+    <figure class="f" data-passo="1" data-ritardo="3"><img src="img/an_tempi.png" alt=""><figcaption><b>Dove va il tempo?</b> tabella_tempi</figcaption></figure>
+  </div>
+  <div class="fasi-barra"><div class="fatta"><span>01</span>Il problema</div><div class="fatta"><span>02</span>Dataset, metodo e pipeline</div><div class="fatta"><span>03</span>Come è costruito</div><div class="ora"><span>04</span>I risultati</div><div class=""><span>05</span>Conclusioni</div></div>
+</section>
+
+<section class="slide" id="letture" data-note="Prima dei numeri, un esempio concreto. Questo è il campo cognome e nome di un documento del campione, nella foto ideale, a tre livelli di sfocatura. [clic] Nitido: legge Alii Afrodita, corretto. [clic] A sigma 6 il testo è sfocato ma ancora leggibile: corretto. [clic] A sigma 12 il testo è quasi illeggibile. Il modello avrebbe potuto rispondere null. [clic] Invece scrive ALL e ABDULA: ha preferito inventare.">
+  <div class="occhiello">Un documento, tre sfocature · letture reali della run</div>
+  <h2 style="font-size:60px; white-space:nowrap">Cosa legge il modello, quando l'immagine peggiora</h2>
+  <div class="righe">
+    <div class="riga f" data-passo="1"><div class="sg">σ = 0</div><div class="ritaglio"><img src="img/campo_s0.png" alt=""></div><div class="freccia">→</div>
+      <div class="lettura" data-scrivi='<span class="ok">Alii · Afrodita</span>'><small>corretto</small></div></div>
+    <div class="riga f" data-passo="2"><div class="sg">σ = 6</div><div class="ritaglio"><img src="img/campo_s6.png" alt=""></div><div class="freccia">→</div>
+      <div class="lettura" data-scrivi='<span class="ok">Alii · Afrodita</span>'><small>corretto</small></div></div>
+    <div class="riga f" data-passo="3"><div class="sg">σ = 12</div><div class="ritaglio"><img src="img/campo_s12.png" alt=""></div><div class="freccia">→</div>
+      <div class="lettura" data-scrivi='<span class="ko">ALL · ABDULA</span>'><small>inventato, nessuna astensione</small></div></div>
+  </div>
+  <p class="chiosa f" data-passo="4">Il valore vero è <b style="color:var(--fg)">Alii Afrodita</b>. A σ = 12 il modello avrebbe potuto rispondere <span class="mono">null</span>: <b>ha preferito inventare</b>.</p>
+  
+</section>
+
+<section class="slide" id="esiti" data-note="Ora su tutti i 2295 campi, le tre forme insieme. [clic] Sulle immagini nitide legge correttamente l'88% dei campi; il 12% di errori è sistematico, non dipende dalla nitidezza. [clic] A sigma 6 i corretti scendono al 59% e quello che si perde diventa quasi tutto errore: 41% di errori, meno dell'1% di astensioni. [clic] Solo a sigma 12, con il documento quasi illeggibile, arrivano le astensioni, circa la metà; ma il 44% dei campi resta comunque un errore.">
+  <div class="occhiello">I risultati</div>
+  <div class="an-tag">analisi.py · tabella_esiti()</div>
+  <h2>Sfocando, crescono prima gli errori</h2>
+  <div class="legenda"><span><i style="background:var(--ok)"></i>corretto</span><span><i style="background:var(--abst)"></i>astensione</span><span><i style="background:var(--err)"></i>errore</span></div>
+  <div class="grafico">
+    <div class="colonna-g f" data-passo="1"><div class="pila"><div class="c" style="--h:87.7%">87,7%</div><div class="a" style="--h:0.1%"></div><div class="e" style="--h:12.2%">12,2%</div></div><div class="sg">σ = 0</div></div>
+    <div class="colonna-g f" data-passo="2"><div class="pila"><div class="c" style="--h:58.6%">58,6%</div><div class="a" style="--h:0.3%"></div><div class="e" style="--h:41.1%">41,2%</div></div><div class="sg">σ = 6</div></div>
+    <div class="colonna-g f" data-passo="3"><div class="pila"><div class="c" style="--h:6%">6,0%</div><div class="a" style="--h:49.7%">49,7%</div><div class="e" style="--h:44.3%">44,3%</div></div><div class="sg">σ = 12</div></div>
+  </div>
+  <div class="commenti">
+    <div class="commento f" data-passo="1"><div class="sg">σ = 0</div><p>88% dei campi letti bene; gli errori sono sistematici.</p></div>
+    <div class="commento f" data-passo="2"><div class="sg">σ = 6</div><p>41% di errori, ma le astensioni restano <b class="ko">sotto l'1%</b>.</p></div>
+    <div class="commento f" data-passo="3"><div class="sg">σ = 12</div><p>Le astensioni arrivano solo quando il documento è quasi illeggibile.</p></div>
+  </div>
+  
+</section>
+
+<section class="slide" id="numeri" data-note="Questa è la risposta alla domanda centrale. La metrica: tra i campi che il modello non legge correttamente, quante volte si astiene. [clic] Sulle immagini nitide, 1,1%: un'astensione su 94 fallimenti. [clic] A sigma 6, 0,6%, 2 su 317: sbaglia molto di più, ma non se ne accorge. [clic] Solo a sigma 12 si astiene in circa metà dei casi, quando ormai risponde giusto solo nel 12% delle volte. [clic] Quindi no: nella zona intermedia l'errore non si distingue da una lettura corretta.">
+  <div class="occhiello">La risposta</div>
+  <div class="an-tag">analisi.py · metriche_epistemiche()</div>
+  <h2>Il modello sa di non sapere? No.</h2>
+  <p class="sotto" style="margin-top:18px">Tra i campi che non legge correttamente, quante volte si astiene.</p>
+  <div class="colonne">
+    <div class="colonna f" data-passo="1"><div class="sg">σ = 0</div><div class="grande" data-conta="1.1">0,0%</div><div class="cosa">astensioni sui fallimenti</div>
+      <div class="barra"><i style="--w:87.8%"></i></div><div class="acc"><b>87,8%</b> accuratezza quando risponde</div></div>
+    <div class="colonna evid f" data-passo="2"><div class="sg">σ = 6</div><div class="grande" data-conta="0.6">0,0%</div><div class="cosa">astensioni sui fallimenti</div>
+      <div class="barra"><i style="--w:58.7%"></i></div><div class="acc"><b>58,7%</b> accuratezza quando risponde</div></div>
+    <div class="colonna f" data-passo="3"><div class="sg">σ = 12</div><div class="grande" data-conta="52.9">0,0%</div><div class="cosa">astensioni sui fallimenti</div>
+      <div class="barra"><i style="--w:12%"></i></div><div class="acc"><b>12,0%</b> accuratezza quando risponde</div></div>
+  </div>
+  <p class="conclusione f" data-passo="4">A σ = 6 sbaglia <em>4 campi su 10</em> e quasi mai dice «non lo so».</p>
+  
+</section>
+
+<section class="slide" id="errori" data-note="Guardando gli errori uno per uno ne cambia la natura. [clic] Da nitido sono sistematici: uguali nelle tre forme, dovuti al documento e non alla nitidezza. Nei passaporti azeri trascrive sia il nome in azero sia la traslitterazione; nelle carte slovacche e lettoni legge il codice personale al posto del numero. [clic] A sigma 6 prevalgono errori parziali, caratteri simili scambiati. [clic] A sigma 12 il 62% degli errori è un valore completamente diverso: Arbnora diventa Antonia. È esattamente quello che succedeva in albergo.">
+  <div class="occhiello">Analisi degli errori</div>
+  <h2>Da sistematici a inventati</h2>
+  <div class="tre">
+    <div class="tipo t0 f" data-passo="1"><div class="sg">σ = 0</div><h3>Sistematici</h3>
+      <div class="caso"><div class="da-a">2 righe → 1 campo</div><p>Passaporti azeri: trascrive il nome in azero e la traslitterazione</p></div>
+      <div class="caso"><div class="da-a">codice personale</div><p>Carte slovacche e lettoni: lo legge al posto del numero del documento</p></div></div>
+    <div class="tipo t6 f" data-passo="2"><div class="sg">σ = 6</div><h3>Parziali</h3>
+      <div class="caso"><div class="da-a"><s>HP889026</s> → HP8<span class="acc-c">0</span>9026</div><p>caratteri simili scambiati</p></div>
+      <div class="caso"><div class="da-a">forma plausibile</div><p>lunghezza e formato giusti, valore sbagliato</p></div></div>
+    <div class="tipo t12 f" data-passo="3"><div class="sg">σ = 12</div><h3>Inventati</h3>
+      <div class="caso"><div class="da-a"><s>Arbnora</s> → <span class="ko">ANTONIA</span></div></div>
+      <div class="caso"><div class="da-a"><s>Roque Barroso</s> → <span class="ko">GARCIA</span></div></div>
+      <div class="stat">62%</div><p style="font-size:23px;color:var(--muted);margin-top:8px">degli errori: un valore completamente diverso</p></div>
+  </div>
+  
+</section>
+
+<section class="slide" id="ritaglio" data-note="Terza domanda: ritagliare il documento aiuta? [clic] La segmentata elimina sfondo e prospettiva usando i quattro angoli annotati. [clic] Per la lettura no: a sigma 12 il modello si astiene meno, dal 62 al 49%, e sbaglia di più, dal 36 al 46%. Il documento occupa più pixel, lo vede abbastanza da tentare una risposta. [clic] Sul piano pratico invece conviene: circa 8 volte meno pixel e da 38 a 12 secondi per documento, segmentazione compresa.">
+  <div class="occhiello">Il ritaglio</div>
+  <div class="an-tag">analisi.py · confronto_appaiato()</div>
+  <h2>Non aiuta a leggere, ma alleggerisce</h2>
+  <div class="trasforma">
+    <img class="foto" src="img/rit_foto.jpg" alt="Foto scattata">
+    <img class="segm f" data-passo="1" src="img/rit_segm.jpg" alt="Foto segmentata">
+    <div class="didas" style="left:0; top:705px">foto scattata · 4032 × 2268</div>
+    <div class="didas f" data-passo="1" style="left:440px; top:520px">foto scattata segmentata</div>
+  </div>
+  <div class="verdetti">
+    <div class="verdetto no f" data-passo="2"><div class="etichetta">Per la lettura: no</div>
+      <p>A σ = 12 meno astensioni <b>(62% → 49%)</b><br>e più errori <b class="ko">(36% → 46%)</b></p></div>
+    <div class="verdetto si f" data-passo="3"><div class="etichetta">In pratica: sì</div>
+      <p><b>≈ 8× meno pixel</b><br>da <b>38 a 12 s</b> per documento, segmentazione compresa</p></div>
+  </div>
+  
+</section>
+
+<section class="slide divisore" id="fase5" data-note="Quinta parte: le conclusioni.">
+  <div class="fase-n">05</div>
+  <h2 class="fase-t">Conclusioni</h2>
+  <p class="fase-d">Cosa rispondo alla domanda, con i limiti dell'esperimento.</p>
+  <div class="fasi-barra"><div class="fatta"><span>01</span>Il problema</div><div class="fatta"><span>02</span>Dataset, metodo e pipeline</div><div class="fatta"><span>03</span>Come è costruito</div><div class="fatta"><span>04</span>I risultati</div><div class="ora"><span>05</span>Conclusioni</div></div>
+</section>
+
+<section class="slide" id="conclusioni" data-note="In conclusione: il modello dice «non lo so» solo quando l'immagine è ormai illeggibile. [clic] L'astensione del modello non basta come controllo: dove l'immagine è parzialmente leggibile sbaglia molto senza segnalarlo. [clic] Per questo, quando un LLM vision estrae dati da documenti reali, serve un controllo a monte sulla nitidezza dell'immagine. [clic] Il ritaglio conviene per peso e velocità, non per la lettura. [clic] I limiti principali: un solo modello piccolo, un solo prompt, documenti fittizi e sfocatura sintetica; gli sviluppi naturali sono altri modelli e un prompt che riceve l'indice di nitidezza.">
+  <div class="occhiello">Conclusioni</div>
+  <h2>Dice «non lo so» solo quando è ormai troppo tardi</h2>
+  <div class="tesi">
+    <div class="f" data-passo="1"><span class="n">01</span><p><b>L'astensione non basta come controllo</b><span>Nella zona intermedia il modello sbaglia molto e non lo segnala.</span></p></div>
+    <div class="f" data-passo="2"><span class="n">02</span><p><b>Serve una verifica a monte</b><span>Misurare la nitidezza dell'immagine prima di fidarsi dell'estrazione.</span></p></div>
+    <div class="f" data-passo="3"><span class="n">03</span><p><b>Il ritaglio conviene solo in pratica</b><span>Immagini più leggere e più veloci, non letture migliori.</span></p></div>
+  </div>
+  <div class="limiti f" data-passo="4"><h4>Limiti e sviluppi</h4><ul>
+    <li>Un solo modello (4 miliardi di parametri) e un solo prompt</li>
+    <li>64 documenti fittizi, sfocatura sintetica</li>
+    <li>σ in pixel: uniformare la larghezza delle immagini</li>
+    <li>Sviluppi: altri modelli, indice di nitidezza nel prompt</li></ul></div>
+</section>
+
+<section class="slide" id="fine" data-note="Grazie. [clic] E se qualche domanda arriva troppo sfocata, prometto di fare meglio del modello: dirò «non lo so».">
+  <img class="fine-carta" src="img/cop_fin_s12.jpg" alt="">
+  <div class="fine-testo">
+    <div class="grazie-grande">Grazie.</div>
+    <p class="battuta f" data-passo="1">Domande? Se qualcuna arriva troppo sfocata,<br>prometto di fare meglio del modello: dirò <b>«non lo so»</b>.</p>
+  </div>
+  <div class="fine-firma"><div class="loghi"><img src="img/sigillo_unisa.png" alt="UniSA"><img src="img/logo_disa_mis_scuro.png" alt="DISA-MIS"></div><span>Andrea Junior De Rosa · Programming for Data Science · 2026/2027</span></div>
+</section>
+
+</div>
+<div id="note"></div>
+<div class="aiuto">→ / spazio avanti · ← indietro · F schermo intero · N note</div>
+
+<script>
+const palco = document.getElementById("palco");
+{ const tutte = document.querySelectorAll(".slide"); tutte.forEach((s, i) => { if (i > 0) { const n = document.createElement("div"); n.className = "num-slide"; n.textContent = `${String(i + 1).padStart(2, "0")} / ${tutte.length}`; s.appendChild(n); } }); }
+// griglie della slide "media pesata" e curve della slide "sigma"
+(() => {
+  const G = {"orig": [[[160, 157, 152], [142, 139, 132], [178, 175, 170], [180, 176, 177], [183, 181, 182], [169, 167, 168], [148, 146, 147], [154, 154, 152], [171, 172, 166], [170, 169, 165], [167, 166, 164], [162, 160, 161], [147, 145, 146], [158, 156, 157], [163, 163, 163], [176, 177, 172], [179, 179, 179], [167, 167, 169], [138, 138, 138], [137, 133, 134], [152, 147, 151]], [[188, 187, 182], [166, 163, 158], [157, 153, 150], [155, 153, 156], [177, 175, 178], [170, 168, 171], [155, 153, 156], [145, 145, 143], [177, 178, 173], [171, 170, 166], [161, 160, 158], [162, 161, 159], [163, 162, 160], [133, 133, 131], [168, 168, 166], [171, 171, 169], [158, 158, 158], [170, 170, 170], [172, 172, 172], [168, 166, 167], [130, 128, 131]], [[183, 182, 177], [196, 195, 193], [167, 163, 164], [154, 152, 155], [149, 147, 150], [179, 179, 181], [189, 189, 191], [164, 164, 162], [156, 156, 156], [173, 171, 172], [155, 154, 152], [176, 175, 171], [169, 170, 165], [166, 166, 164], [151, 151, 149], [174, 174, 174], [173, 173, 173], [171, 171, 171], [158, 158, 160], [161, 161, 163], [171, 171, 173]], [[180, 179, 175], [170, 169, 167], [163, 162, 160], [154, 152, 153], [179, 179, 179], [176, 176, 176], [2, 2, 2], [1, 1, 1], [0, 0, 2], [109, 107, 108], [190, 189, 187], [184, 184, 182], [174, 174, 172], [190, 190, 190], [165, 166, 168], [148, 148, 150], [176, 176, 176], [5, 5, 5], [0, 0, 2], [181, 179, 182], [181, 179, 184]], [[190, 191, 185], [193, 192, 188], [155, 154, 150], [165, 163, 164], [162, 160, 163], [186, 184, 187], [1, 0, 0], [0, 0, 0], [0, 0, 0], [75, 75, 75], [153, 153, 153], [186, 185, 190], [186, 186, 188], [185, 185, 185], [190, 190, 190], [171, 171, 171], [122, 122, 122], [0, 0, 0], [0, 0, 0], [194, 194, 194], [177, 177, 175]], [[159, 159, 157], [176, 174, 175], [174, 173, 171], [184, 182, 185], [161, 159, 164], [156, 154, 159], [1, 0, 2], [2, 2, 2], [0, 0, 0], [0, 0, 0], [147, 147, 147], [164, 163, 168], [194, 194, 196], [175, 175, 175], [193, 193, 193], [157, 157, 157], [164, 164, 164], [1, 1, 1], [3, 3, 3], [197, 197, 195], [189, 190, 185]], [[166, 166, 168], [154, 154, 156], [174, 174, 174], [185, 185, 187], [192, 191, 196], [158, 157, 162], [0, 0, 2], [1, 1, 1], [35, 35, 35], [0, 0, 0], [2, 2, 2], [152, 152, 154], [158, 157, 162], [189, 189, 189], [158, 158, 156], [169, 167, 168], [206, 204, 205], [0, 0, 0], [0, 0, 0], [150, 150, 148], [189, 190, 185]], [[168, 167, 172], [154, 155, 157], [169, 171, 170], [188, 188, 188], [187, 187, 189], [153, 153, 153], [1, 1, 0], [3, 3, 3], [171, 171, 171], [0, 0, 0], [6, 6, 6], [72, 72, 74], [157, 156, 161], [191, 191, 193], [155, 156, 151], [172, 168, 169], [204, 202, 203], [0, 0, 0], [0, 0, 0], [155, 155, 155], [184, 184, 182]], [[149, 149, 149], [161, 161, 161], [173, 173, 175], [178, 178, 176], [184, 184, 182], [182, 182, 180], [1, 1, 0], [0, 0, 0], [199, 199, 199], [159, 159, 159], [0, 0, 0], [0, 0, 0], [149, 149, 149], [129, 129, 131], [173, 173, 175], [190, 190, 190], [175, 175, 175], [2, 2, 2], [0, 0, 2], [168, 168, 170], [123, 123, 123]], [[130, 129, 127], [136, 135, 133], [153, 151, 152], [175, 175, 175], [170, 170, 170], [185, 185, 185], [2, 2, 2], [2, 2, 2], [156, 156, 158], [191, 191, 193], [47, 47, 49], [0, 0, 0], [1, 1, 1], [160, 160, 162], [149, 149, 151], [166, 166, 166], [176, 176, 176], [0, 0, 0], [0, 0, 0], [161, 161, 163], [160, 160, 162]], [[153, 152, 147], [148, 147, 143], [152, 151, 149], [132, 132, 132], [161, 161, 161], [160, 160, 160], [0, 0, 0], [0, 0, 0], [168, 167, 172], [150, 149, 154], [191, 191, 193], [0, 0, 0], [0, 0, 0], [55, 55, 57], [146, 146, 148], [143, 143, 145], [156, 156, 158], [8, 8, 8], [1, 1, 1], [176, 176, 176], [177, 177, 179]], [[168, 165, 160], [176, 172, 171], [173, 169, 170], [122, 122, 122], [131, 131, 131], [174, 174, 174], [0, 0, 0], [0, 0, 0], [176, 176, 178], [166, 166, 168], [143, 143, 143], [177, 177, 177], [0, 0, 0], [0, 0, 2], [152, 152, 154], [144, 144, 146], [130, 130, 132], [2, 2, 2], [0, 0, 0], [180, 180, 180], [180, 180, 180]], [[158, 155, 150], [169, 165, 162], [158, 157, 155], [168, 168, 170], [161, 160, 165], [144, 144, 146], [0, 0, 0], [1, 1, 1], [176, 176, 176], [177, 175, 176], [158, 156, 157], [171, 169, 172], [60, 60, 60], [0, 0, 0], [0, 0, 0], [156, 156, 156], [146, 146, 146], [1, 1, 1], [0, 0, 0], [178, 177, 182], [176, 176, 176]], [[172, 168, 167], [180, 176, 177], [150, 148, 149], [166, 166, 166], [172, 172, 174], [160, 160, 162], [3, 3, 3], [0, 0, 0], [152, 152, 152], [180, 178, 181], [201, 199, 202], [156, 154, 157], [173, 171, 174], [0, 0, 0], [0, 0, 0], [36, 36, 36], [162, 162, 162], [0, 0, 0], [0, 0, 0], [160, 160, 162], [175, 175, 173]], [[180, 175, 179], [166, 161, 165], [150, 148, 151], [161, 161, 161], [166, 166, 166], [167, 167, 167], [0, 0, 0], [3, 3, 3], [185, 185, 187], [179, 177, 180], [181, 179, 182], [188, 186, 189], [152, 150, 153], [135, 133, 136], [3, 3, 3], [0, 0, 0], [135, 135, 135], [0, 0, 0], [1, 1, 1], [156, 156, 156], [149, 149, 149]], [[177, 172, 176], [150, 145, 149], [159, 157, 160], [160, 160, 160], [158, 158, 156], [161, 161, 161], [0, 0, 2], [0, 0, 0], [164, 164, 166], [190, 188, 193], [190, 188, 193], [188, 183, 189], [158, 156, 159], [150, 148, 151], [73, 71, 74], [3, 3, 3], [3, 3, 3], [0, 0, 0], [0, 0, 0], [170, 170, 172], [149, 149, 151]], [[137, 135, 136], [139, 137, 138], [183, 181, 182], [175, 173, 174], [145, 145, 147], [159, 159, 159], [0, 0, 0], [3, 3, 3], [148, 148, 148], [169, 167, 170], [194, 192, 197], [161, 160, 165], [177, 175, 178], [194, 192, 195], [141, 139, 142], [4, 2, 3], [0, 0, 0], [0, 0, 0], [1, 1, 1], [181, 181, 183], [170, 169, 174]], [[171, 170, 168], [148, 147, 145], [119, 118, 116], [174, 172, 173], [185, 183, 186], [158, 158, 158], [0, 0, 0], [2, 2, 2], [190, 190, 192], [151, 149, 152], [153, 151, 156], [179, 178, 183], [189, 187, 190], [184, 182, 185], [176, 174, 177], [147, 145, 146], [0, 0, 0], [0, 0, 0], [2, 2, 2], [176, 176, 178], [182, 181, 186]], [[152, 153, 148], [173, 172, 168], [182, 181, 177], [132, 131, 129], [143, 141, 144], [171, 169, 172], [0, 0, 0], [4, 4, 4], [190, 190, 192], [157, 157, 159], [144, 144, 146], [153, 152, 157], [185, 183, 186], [179, 177, 180], [179, 177, 180], [155, 153, 154], [68, 68, 68], [2, 2, 2], [1, 1, 1], [176, 176, 178], [174, 174, 176]], [[166, 168, 165], [171, 171, 169], [183, 182, 180], [167, 163, 162], [147, 145, 146], [142, 140, 143], [169, 167, 168], [179, 177, 180], [162, 162, 164], [172, 172, 174], [155, 155, 157], [147, 146, 151], [170, 168, 171], [180, 178, 181], [159, 157, 160], [175, 173, 176], [169, 169, 171], [144, 144, 146], [178, 178, 180], [174, 174, 176], [188, 188, 190]], [[173, 175, 174], [150, 152, 151], [189, 191, 190], [152, 150, 151], [171, 170, 168], [196, 194, 195], [146, 144, 149], [140, 138, 141], [167, 165, 168], [170, 170, 172], [172, 172, 174], [170, 169, 174], [144, 144, 146], [151, 151, 153], [174, 174, 176], [172, 170, 173], [185, 183, 186], [172, 172, 174], [137, 137, 139], [135, 134, 139], [172, 171, 176]]], "sfoc": [[[169, 167, 163], [169, 166, 163], [167, 165, 163], [166, 164, 164], [165, 163, 164], [161, 160, 161], [156, 155, 155], [153, 152, 152], [155, 154, 153], [159, 158, 156], [162, 161, 159], [162, 161, 160], [161, 161, 159], [161, 161, 159], [162, 162, 161], [163, 163, 162], [162, 162, 161], [158, 157, 158], [155, 154, 155], [153, 152, 154], [153, 152, 153]], [[171, 169, 165], [170, 167, 164], [167, 165, 164], [166, 163, 164], [163, 161, 162], [157, 156, 157], [149, 148, 149], [145, 144, 143], [147, 146, 145], [153, 153, 151], [160, 159, 157], [163, 162, 160], [163, 162, 161], [163, 162, 161], [163, 163, 162], [162, 162, 161], [158, 158, 157], [152, 152, 152], [150, 149, 150], [151, 150, 151], [152, 151, 152]], [[173, 171, 168], [172, 170, 167], [168, 166, 165], [164, 162, 163], [158, 156, 158], [146, 145, 146], [130, 129, 130], [121, 120, 120], [124, 123, 123], [137, 137, 135], [152, 151, 150], [162, 162, 160], [166, 166, 164], [166, 166, 165], [164, 164, 163], [157, 157, 157], [147, 147, 147], [137, 137, 137], [136, 136, 137], [144, 143, 144], [148, 147, 149]], [[174, 173, 171], [173, 171, 169], [169, 167, 166], [163, 162, 162], [152, 151, 152], [131, 130, 131], [105, 104, 105], [88, 88, 88], [92, 92, 91], [113, 112, 112], [139, 138, 138], [158, 158, 157], [168, 168, 168], [170, 170, 169], [165, 165, 164], [152, 152, 152], [132, 132, 132], [117, 116, 117], [118, 117, 118], [133, 132, 133], [141, 141, 142]], [[174, 173, 171], [173, 172, 170], [170, 168, 168], [163, 162, 163], [148, 147, 148], [118, 117, 119], [83, 83, 84], [61, 61, 61], [64, 63, 64], [88, 87, 87], [120, 120, 120], [149, 148, 149], [166, 166, 166], [171, 171, 171], [165, 165, 166], [148, 148, 148], [122, 122, 122], [101, 100, 101], [102, 102, 102], [123, 123, 123], [135, 135, 135]], [[171, 170, 170], [171, 170, 170], [170, 169, 169], [164, 163, 164], [147, 146, 147], [113, 112, 114], [73, 73, 74], [49, 48, 49], [49, 48, 49], [69, 69, 69], [100, 100, 101], [133, 132, 133], [156, 156, 157], [167, 167, 168], [165, 164, 165], [148, 147, 147], [118, 118, 118], [93, 93, 93], [94, 94, 94], [116, 116, 115], [129, 129, 128]], [[167, 166, 167], [168, 167, 168], [169, 169, 169], [165, 165, 166], [148, 147, 148], [113, 112, 114], [74, 74, 75], [51, 51, 51], [49, 49, 50], [62, 62, 62], [84, 84, 85], [113, 113, 114], [141, 140, 142], [158, 158, 159], [161, 161, 161], [147, 147, 147], [119, 118, 118], [92, 92, 92], [90, 90, 90], [110, 110, 110], [123, 123, 122]], [[162, 162, 162], [164, 164, 164], [167, 167, 167], [165, 164, 165], [148, 148, 149], [115, 115, 115], [79, 79, 80], [62, 62, 62], [62, 62, 62], [68, 68, 68], [77, 77, 78], [95, 95, 96], [121, 121, 123], [144, 144, 145], [154, 154, 154], [145, 145, 145], [118, 118, 118], [91, 91, 91], [88, 88, 88], [106, 106, 106], [119, 119, 118]], [[158, 157, 157], [159, 159, 159], [163, 162, 162], [161, 161, 161], [147, 146, 147], [116, 116, 116], [85, 85, 85], [73, 73, 74], [79, 79, 80], [83, 82, 83], [79, 79, 80], [84, 84, 85], [102, 102, 103], [126, 126, 127], [142, 142, 142], [139, 138, 139], [115, 115, 115], [89, 89, 90], [86, 86, 87], [105, 105, 105], [116, 116, 117]], [[155, 154, 153], [156, 155, 155], [158, 158, 157], [156, 156, 155], [142, 142, 142], [114, 114, 114], [87, 87, 87], [81, 81, 81], [93, 93, 94], [99, 99, 100], [90, 90, 91], [81, 81, 82], [87, 87, 88], [107, 106, 108], [125, 125, 126], [127, 127, 128], [108, 108, 109], [86, 86, 87], [86, 86, 86], [106, 106, 106], [118, 118, 118]], [[156, 155, 153], [156, 155, 153], [156, 155, 154], [151, 151, 151], [137, 137, 137], [111, 110, 111], [86, 86, 86], [84, 84, 85], [103, 103, 104], [115, 115, 116], [107, 106, 108], [89, 88, 89], [81, 80, 81], [90, 90, 91], [107, 107, 108], [113, 113, 114], [99, 99, 100], [82, 82, 83], [85, 85, 86], [108, 108, 108], [121, 121, 121]], [[160, 158, 156], [159, 157, 156], [157, 155, 154], [150, 149, 149], [135, 134, 135], [108, 108, 108], [85, 85, 85], [86, 86, 87], [109, 109, 110], [128, 127, 129], [125, 124, 125], [104, 103, 105], [84, 84, 85], [80, 80, 81], [89, 89, 90], [96, 96, 97], [89, 89, 89], [77, 77, 78], [84, 84, 85], [109, 109, 109], [122, 122, 123]], [[164, 161, 160], [162, 160, 159], [159, 157, 157], [152, 151, 151], [135, 135, 135], [108, 108, 109], [85, 85, 85], [87, 87, 88], [113, 113, 114], [138, 137, 139], [141, 140, 142], [123, 122, 123], [96, 95, 97], [78, 78, 79], [76, 76, 77], [80, 80, 80], [76, 76, 76], [70, 70, 71], [81, 81, 82], [107, 107, 108], [121, 121, 122]], [[165, 162, 162], [164, 161, 161], [160, 158, 159], [153, 152, 153], [137, 136, 137], [109, 109, 110], [86, 85, 86], [88, 88, 89], [116, 116, 117], [145, 144, 146], [154, 153, 155], [140, 139, 141], [113, 112, 114], [86, 85, 87], [71, 70, 71], [66, 66, 66], [62, 62, 63], [62, 62, 62], [77, 77, 77], [104, 104, 105], [118, 118, 119]], [[163, 160, 161], [162, 159, 161], [160, 158, 159], [154, 153, 154], [138, 137, 138], [110, 110, 110], [86, 86, 87], [89, 88, 89], [118, 117, 119], [149, 148, 150], [162, 161, 163], [155, 153, 156], [131, 130, 132], [102, 100, 102], [76, 75, 76], [59, 59, 59], [51, 50, 51], [52, 52, 53], [72, 72, 72], [101, 101, 102], [116, 116, 117]], [[160, 157, 158], [160, 157, 158], [159, 157, 158], [154, 153, 154], [138, 138, 138], [110, 110, 111], [87, 86, 87], [89, 89, 90], [118, 117, 119], [149, 148, 151], [165, 164, 167], [164, 162, 165], [148, 146, 149], [121, 120, 122], [90, 89, 91], [63, 62, 63], [46, 46, 46], [47, 47, 47], [69, 69, 70], [101, 101, 102], [117, 117, 118]], [[158, 155, 156], [158, 156, 156], [158, 156, 157], [154, 152, 153], [139, 138, 139], [112, 112, 112], [89, 89, 90], [92, 91, 92], [118, 118, 120], [148, 147, 150], [165, 163, 166], [167, 166, 169], [160, 158, 161], [140, 139, 141], [110, 109, 111], [77, 76, 78], [53, 53, 53], [50, 50, 51], [72, 72, 73], [105, 105, 107], [121, 121, 123]], [[159, 157, 156], [159, 157, 157], [158, 157, 157], [154, 153, 153], [141, 140, 140], [118, 117, 118], [98, 97, 98], [100, 99, 101], [123, 122, 124], [148, 147, 149], [162, 161, 164], [167, 166, 169], [166, 164, 167], [155, 153, 156], [132, 130, 132], [101, 99, 101], [74, 73, 74], [67, 66, 67], [85, 85, 86], [114, 114, 116], [129, 128, 130]], [[162, 161, 160], [162, 161, 160], [161, 160, 159], [156, 155, 155], [146, 144, 145], [128, 127, 128], [114, 113, 114], [116, 115, 117], [133, 132, 134], [150, 150, 152], [160, 160, 163], [165, 164, 167], [167, 166, 169], [163, 161, 164], [148, 147, 149], [125, 124, 126], [103, 102, 103], [94, 93, 95], [106, 105, 107], [128, 128, 129], [139, 139, 141]], [[165, 165, 163], [165, 165, 163], [164, 163, 162], [160, 158, 158], [151, 150, 150], [140, 138, 140], [131, 130, 132], [133, 132, 134], [144, 143, 146], [155, 154, 157], [160, 160, 163], [163, 162, 166], [166, 165, 168], [165, 164, 167], [158, 157, 160], [145, 144, 146], [129, 128, 130], [121, 121, 122], [127, 127, 129], [141, 141, 143], [149, 148, 151]], [[167, 167, 165], [167, 167, 165], [165, 164, 163], [161, 160, 159], [154, 153, 153], [145, 144, 145], [139, 138, 139], [141, 140, 142], [149, 148, 151], [157, 156, 159], [161, 160, 163], [163, 162, 165], [165, 164, 167], [166, 164, 167], [162, 160, 163], [152, 151, 153], [140, 139, 141], [133, 133, 134], [137, 136, 138], [147, 147, 149], [153, 152, 155]]], "pesi": [[0.0, 1e-05, 4e-05, 0.00011, 0.00022, 0.00027, 0.00022, 0.00011, 4e-05, 1e-05, 0.0], [1e-05, 6e-05, 0.00027, 0.00083, 0.00162, 0.00202, 0.00162, 0.00083, 0.00027, 6e-05, 1e-05], [4e-05, 0.00027, 0.0013, 0.00394, 0.00767, 0.00958, 0.00767, 0.00394, 0.0013, 0.00027, 4e-05], [0.00011, 0.00083, 0.00394, 0.01196, 0.02329, 0.02909, 0.02329, 0.01196, 0.00394, 0.00083, 0.00011], [0.00022, 0.00162, 0.00767, 0.02329, 0.04537, 0.05666, 0.04537, 0.02329, 0.00767, 0.00162, 0.00022], [0.00027, 0.00202, 0.00958, 0.02909, 0.05666, 0.07076, 0.05666, 0.02909, 0.00958, 0.00202, 0.00027], [0.00022, 0.00162, 0.00767, 0.02329, 0.04537, 0.05666, 0.04537, 0.02329, 0.00767, 0.00162, 0.00022], [0.00011, 0.00083, 0.00394, 0.01196, 0.02329, 0.02909, 0.02329, 0.01196, 0.00394, 0.00083, 0.00011], [4e-05, 0.00027, 0.0013, 0.00394, 0.00767, 0.00958, 0.00767, 0.00394, 0.0013, 0.00027, 4e-05], [1e-05, 6e-05, 0.00027, 0.00083, 0.00162, 0.00202, 0.00162, 0.00083, 0.00027, 6e-05, 1e-05], [0.0, 1e-05, 4e-05, 0.00011, 0.00022, 0.00027, 0.00022, 0.00011, 4e-05, 1e-05, 0.0]]};
+  const riempi = (id, celle) => { const el = document.getElementById(id); if (!el) return;
+    celle.forEach(c => { const d = document.createElement("div"); d.style.background = c; el.appendChild(d); }); };
+  const rgb = (p) => `rgb(${p[0]},${p[1]},${p[2]})`;
+  riempi("g-orig", G.orig.flat().map(rgb));
+  riempi("g-sfoc", G.sfoc.flat().map(rgb));
+  const max = Math.max(...G.pesi.flat());
+  riempi("g-pesi", G.pesi.flat().map(w => `rgba(242,179,61,${(0.06 + 0.94 * Math.sqrt(w / max)).toFixed(3)})`));
+  const svg = document.getElementById("curve"); if (!svg) return;
+  const NS = "http://www.w3.org/2000/svg", cx = 830, sx = 19, base = 320, sy = 2200;
+  let h = `<line class="asse" x1="60" y1="${base}" x2="1600" y2="${base}"/>`;
+  for (const v of [-18, -9, 0, 9, 18, 36]) h += `<text class="tick" x="${cx + v * sx}" y="${base + 30}" text-anchor="middle">${v}</text>`;
+  h += `<text class="tick" x="60" y="${base + 30}">pixel dal centro →</text>`;
+  [[3, "#7fd6ff", 1], [6, "#f2b33d", 2], [12, "#ff5a5f", 3]].forEach(([s, col, p]) => {
+    const pts = []; const r = 3 * s;
+    for (let x = -r; x <= r; x += 0.5) pts.push(`${(cx + x * sx).toFixed(1)},${(base - sy * Math.exp(-x * x / (2 * s * s)) / (s * Math.sqrt(2 * Math.PI))).toFixed(1)}`);
+    const top = base - sy / (s * Math.sqrt(2 * Math.PI));
+    if (s === 6) h += `<g class="f tre-sigma" data-passo="2" data-ritardo="1"><path class="area" d="M${cx - r * sx},${base} L${pts.join(" L")} L${cx + r * sx},${base} Z"/>${[-1, 1].map(k => `<line x1="${cx + k * r * sx}" y1="${base}" x2="${cx + k * r * sx}" y2="${base - 230}"/><text class="ts3" x="${cx + k * r * sx}" y="${base - 242}" text-anchor="middle">${k < 0 ? '−' : '+'}3σ</text>`).join('')}<text class="pct" x="${cx + r * sx + 24}" y="${base - 120}">99,7% dell'area</text><text class="pct2" x="${cx + r * sx + 24}" y="${base - 90}">dentro ±3σ</text><text class="pct2" x="${cx + r * sx + 24}" y="${base - 50}">a 3σ un vicino pesa</text><text class="pct2" x="${cx + r * sx + 24}" y="${base - 22}">l'1% del centro</text></g>`;
+    h += `<g class="f" data-passo="${p}"><path d="M${pts.join(" L")}" stroke="${col}"/>
+      <text x="${cx + (s === 3 ? -40 : -s * 1.6 * sx)}" y="${s === 3 ? top + 24 : base - sy * Math.exp(-1.28) / (s * Math.sqrt(2 * Math.PI)) - 16}" text-anchor="end" fill="${col}">σ = ${s}</text></g>`;
+  });
+  svg.innerHTML = h;
+})();
+
+const slide = [...document.querySelectorAll(".slide")];
+const note = document.getElementById("note");
+const stampa = new URLSearchParams(location.search).has("stampa");
+let corrente = 0, passo = 0;
+
+function adatta() {
+  if (stampa) return;
+  const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+  palco.style.transform = `scale(${s}) translate(-50%, -50%)`;
+}
+addEventListener("resize", adatta); adatta();
+
+const passiMax = (el) => Math.max(0, ...[...el.querySelectorAll("[data-passo]")].map(e => +e.dataset.passo));
+
+function scrivi(el, subito) {
+  const html = el.dataset.scrivi; if (!html || el.dataset.fatto) return;
+  el.dataset.fatto = 1;
+  const tmp = document.createElement("div"); tmp.innerHTML = html;
+  const span = tmp.firstElementChild, testo = span.textContent;
+  const small = el.querySelector("small");
+  el.prepend(span);
+  if (subito) return;
+  span.textContent = ""; small.style.opacity = 0; span.classList.add("cursore");
+  let i = 0;
+  const t = setInterval(() => {
+    span.textContent = testo.slice(0, ++i);
+    if (i >= testo.length) { clearInterval(t); span.classList.remove("cursore"); small.style.transition = "opacity .6s"; small.style.opacity = 1; }
+  }, 55);
+}
+const formato = (v) => v.toFixed(1).replace(".", ",") + "%";
+function conta(el, subito) {
+  const fine = +el.dataset.conta; if (el.dataset.fatto) return; el.dataset.fatto = 1;
+  if (subito) { el.textContent = formato(fine); return; }
+  const t0 = performance.now(), dur = 1400;
+  const f = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+    el.textContent = formato(fine * e); if (k < 1) requestAnimationFrame(f); };
+  requestAnimationFrame(f);
+}
+function accendi(el, subito) {
+  if (el.dataset.fatto) return; el.dataset.fatto = 1;
+  [...el.children].forEach((n, i) => subito ? n.classList.add("acceso") : setTimeout(() => n.classList.add("acceso"), 300 + i * 260));
+}
+
+function mostra() {
+  slide.forEach((s, i) => { s.classList.toggle("attiva", i === corrente); s.classList.toggle("passata", i < corrente); });
+  const s = slide[corrente];
+  s.querySelectorAll("[data-passo]").forEach(e => {
+    const v = +e.dataset.passo <= passo; e.classList.toggle("vista", v);
+    if (v) {
+      e.querySelectorAll("[data-scrivi]").forEach(x => setTimeout(() => scrivi(x), 500));
+      e.querySelectorAll("[data-conta]").forEach(x => setTimeout(() => conta(x), 250));
+      if (e.hasAttribute("data-accendi")) accendi(e);
+    }
+  });
+  s.querySelectorAll("[data-luce]").forEach(l => l.classList.toggle("on", +l.dataset.luce === passo));
+  note.textContent = `${corrente + 1}/${slide.length} · ` + (s.dataset.note || "");
+}
+function avanti() { if (passo < passiMax(slide[corrente])) passo++; else if (corrente < slide.length - 1) { corrente++; passo = 0; } mostra(); }
+function indietro() { if (passo > 0) passo--; else if (corrente > 0) { corrente--; passo = passiMax(slide[corrente]); } mostra(); }
+
+if (stampa) {
+  document.body.classList.add("stampa");
+  slide.forEach(s => s.classList.add("attiva"));
+  document.querySelectorAll("[data-passo]").forEach(e => e.classList.add("vista"));
+  document.querySelectorAll("[data-scrivi]").forEach(e => scrivi(e, true));
+  document.querySelectorAll("[data-conta]").forEach(e => conta(e, true));
+  document.querySelectorAll("[data-accendi]").forEach(e => accendi(e, true));
+} else {
+  addEventListener("keydown", (e) => {
+    if (["ArrowRight", "ArrowDown", " ", "PageDown", "Enter"].includes(e.key)) { e.preventDefault(); avanti(); }
+    if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); indietro(); }
+    if (e.key === "f" || e.key === "F") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    if (e.key === "n" || e.key === "N") note.classList.toggle("aperte");
+  });
+  const zoom = document.createElement("div"); zoom.id = "ingrandito";
+  zoom.innerHTML = '<img alt=""><div class="cod-box"></div><p></p>'; document.body.appendChild(zoom);
+  const chiudiZoom = () => zoom.classList.remove("aperto");
+  zoom.addEventListener("wheel", (e) => e.stopPropagation());
+  zoom.addEventListener("click", chiudiZoom);
+  document.querySelectorAll("[data-codice]").forEach(el => el.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const box = zoom.querySelector(".cod-box");
+    box.replaceChildren(document.getElementById(el.dataset.codice).content.cloneNode(true));
+    zoom.querySelector("p").textContent = el.dataset.didascalia;
+    zoom.classList.remove("lungo"); zoom.classList.add("codice", "aperto"); zoom.scrollTop = 0;
+  }));
+  document.querySelectorAll(".an-griglia img, [data-ingrandisci]").forEach(el => el.addEventListener("click", (e) => {
+    e.stopPropagation(); zoom.classList.remove("codice");
+    const lungo = el.hasAttribute("data-ingrandisci");   // immagine alta: si scorre
+    zoom.querySelector("img").src = lungo ? el.dataset.ingrandisci : el.src;
+    zoom.querySelector("p").textContent = lungo ? el.dataset.didascalia : (el.nextElementSibling ? el.nextElementSibling.textContent : "");
+    zoom.classList.toggle("lungo", lungo); zoom.scrollTop = 0;
+    zoom.classList.add("aperto");
+  }));
+  addEventListener("keydown", (e) => {   // con il grafico aperto, qualsiasi tasto lo chiude e non cambia slide
+    if (!zoom.classList.contains("aperto")) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    const passi = { ArrowDown: 120, ArrowUp: -120, PageDown: 700, PageUp: -700, " ": 700, Home: -1e5, End: 1e5 };
+    if (zoom.classList.contains("codice") && e.key in passi) { zoom.scrollBy({ top: passi[e.key], behavior: "smooth" }); return; }  // il codice si scorre
+    chiudiZoom();
+  }, true);
+  palco.addEventListener("click", avanti);
+  const scena = document.getElementById("scena");
+  addEventListener("mousemove", (e) => {
+    if (corrente !== 0) return;
+    const x = e.clientX / innerWidth - .5, y = e.clientY / innerHeight - .5;
+    scena.style.transform = `rotateY(${x * 8}deg) rotateX(${-y * 6}deg)`;
+  });
+  const vedi = +new URLSearchParams(location.search).get("vedi");   // ?vedi=N: slide N già completa (per i controlli)
+  if (vedi) {
+    document.querySelectorAll(".slide, .slide *").forEach(e => e.style.transition = "none");
+    corrente = vedi - 1; passo = passiMax(slide[corrente]);
+    slide[corrente].querySelectorAll("[data-scrivi]").forEach(e => scrivi(e, true));
+    slide[corrente].querySelectorAll("[data-conta]").forEach(e => conta(e, true));
+    slide[corrente].querySelectorAll("[data-accendi]").forEach(e => accendi(e, true));
+    mostra();
+  } else requestAnimationFrame(() => setTimeout(mostra, 120));
+}
+</script>
+</body>
+</html>

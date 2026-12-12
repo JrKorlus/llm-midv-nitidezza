@@ -161,9 +161,9 @@ Run finale: 576 chiamate (575 `ok`, 1 `llm_error`), 2291 campi valutati, circa 6
 
 | σ | Accuratezza quando risponde | Astensioni sui fallimenti |
 |---|---|---|
-| 0 | 87,8% | 0,8% |
-| 6 | 58,7% | 0,7% |
-| 12 | 11,9% | 52,9% |
+| 0 | 87,8% | 1,1% |
+| 6 | 58,7% | 0,6% |
+| 12 | 12,0% | 52,9% |
 
 <p align="center">
   <img src="risultati/grafici/esiti_sigma.png" alt="Esiti per fonte e sigma" width="100%" />
