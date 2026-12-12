@@ -24,6 +24,11 @@
     <img src="https://img.shields.io/badge/DuckDB-2.0-FFF000" alt="DuckDB" />
     <img src="https://img.shields.io/badge/test-pytest-0A9EDC" alt="pytest" />
   </p>
+  <p>
+    <a href="https://jrkorlus.github.io/llm-midv-nitidezza/presentazione/"><b>▶ Apri la presentazione</b></a>
+    · frecce o spazio per avanzare, <kbd>F</kbd> schermo intero, <kbd>N</kbd> note ·
+    <a href="presentazione/presentazione_De_Rosa.pdf">PDF</a>
+  </p>
 </div>
 
 ---
