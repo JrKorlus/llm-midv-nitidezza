@@ -1,7 +1,8 @@
 # Mappa del dataset MIDV-2020 (copia locale)
 
 Rilevata il 2026-12-07 sulla copia in `dati/raw/midv2020/`, senza modificare nulla.
-Usiamo solo due dei pacchetti del dataset: `photo` e `templates`.
+Usiamo solo due dei pacchetti del dataset: `photo` e `templates`, e 8 dei 10 tipi
+(esclusi `grc_passport` e `rus_internalpassport`, vedi `docs/dataset.md`).
 
 ## 1. Albero delle cartelle
 
@@ -152,8 +153,8 @@ Particolarità da ricordare per il confronto con le risposte del modello:
   Le foto dell'iPhone sono salvate in verticale (2268 × 4032) senza tag EXIF di orientamento.
   Le foto del Samsung sono salvate in orizzontale (4032 × 2268) con EXIF orientation 6, cioè da
   ruotare di 90° in senso orario per mostrarle (verificato su tutte le 1000 foto).
-  **Le annotazioni `doc_quad` sono riferite alla foto ruotata**: per le Samsung gli angoli vanno
-  convertiti nel riferimento del file salvato (`x_file = y`, `y_file = 2268 - 1 - x`).
+  **Le annotazioni `doc_quad` sono riferite alla foto ruotata**: il codice ruota le foto Samsung
+  (`np.rot90(foto, k=-1)` in `Documento.leggi_immagine`), così angoli e immagine sono nello stesso riferimento.
 - **Angoli fuori dalla foto**: in 28 foto su 1000 almeno un angolo del `doc_quad` cade fuori
   dall'inquadratura (il documento esce in parte dalla foto).
 - **Template**: una risoluzione fissa per tipo (tabella della sezione 3), da 929 × 580 (`est_id`)

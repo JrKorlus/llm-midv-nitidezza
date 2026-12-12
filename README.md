@@ -39,17 +39,21 @@ ciascuno può rispondere correttamente, astenersi oppure sbagliare con sicurezza
 ## 🪪 Dataset
 Il caso di studio è **MIDV-2020** (Bulatov et al., *Computer Optics* 46(2), 2022; licenza CC BY-SA 2.5):
 1000 documenti d'identità fittizi, con valori dei campi e volti generati artificialmente.
-Download, versione e struttura delle cartelle sono in [`dati/README.md`](dati/README.md).
+Download, versione e struttura delle cartelle sono in [`dati/README.md`](dati/README.md);
+la mappa completa della copia locale è in [`docs/mappa_dataset.md`](docs/mappa_dataset.md).
 
 **Tipi di documento**, 100 per tipo:
 
-| Codice | Documento | Codice | Documento |
-|---|---|---|---|
-| `alb_id` | Carta d'identità albanese | `grc_passport` | Passaporto greco |
-| `aze_passport` | Passaporto azero | `lva_passport` | Passaporto lettone |
-| `esp_id` | Carta d'identità spagnola | `rus_internalpassport` | Passaporto interno russo |
-| `est_id` | Carta d'identità estone | `srb_passport` | Passaporto serbo |
-| `fin_id` | Carta d'identità finlandese | `svk_id` | Carta d'identità slovacca |
+| Codice | Documento | Usato | Codice | Documento | Usato |
+|---|---|---|---|---|---|
+| `alb_id` | Carta d'identità albanese | sì | `grc_passport` | Passaporto greco | no (greco) |
+| `aze_passport` | Passaporto azero | sì | `lva_passport` | Passaporto lettone | sì |
+| `esp_id` | Carta d'identità spagnola | sì | `rus_internalpassport` | Passaporto interno russo | no (cirillico) |
+| `est_id` | Carta d'identità estone | sì | `srb_passport` | Passaporto serbo | sì |
+| `fin_id` | Carta d'identità finlandese | sì | `svk_id` | Carta d'identità slovacca | sì |
+
+I due tipi con alfabeto non latino sono esclusi: normalizzazione e confronto esatto sono pensati per
+l'alfabeto latino, e nelle prove il modello mescolava greco e traslitterazione.
 
 **Annotazioni usate**
 - `templates/annotations/<tipo>.json`: i valori veri dei campi. Ne usiamo quattro, `surname`,
@@ -61,8 +65,8 @@ Download, versione e struttura delle cartelle sono in [`dati/README.md`](dati/RE
 
 **Orientamento delle foto.** Le foto dell'iPhone sono salvate in verticale; quelle del Samsung
 sono salvate in orizzontale, con il tag EXIF che chiede di ruotarle di 90° in senso orario
-per mostrarle. I `doc_quad` sono riferiti alla foto già ruotata: per le foto Samsung il codice
-converte gli angoli nel riferimento del file, senza ruotare l'immagine.
+per mostrarle. I `doc_quad` sono riferiti alla foto già ruotata: il codice ruota le foto salvate
+in orizzontale (`np.rot90`), quindi il modello riceve sempre la foto dritta.
 
 **Condizioni di scatto.** Ogni foto `NN.jpg` ritrae il documento NN del suo tipo, e il numero
 indica anche telefono e condizioni di scatto (tabella del `readme.txt` del dataset):
@@ -80,69 +84,79 @@ indica anche telefono e condizioni di scatto (tabella del `readme.txt` del datas
 
 Si esclude solo il **riflesso** (60-69): può coprire parti del testo, rendendo un campo
 illeggibile indipendentemente dalla sfocatura. Le altre condizioni restano, e la condizione di scatto viene salvata
-con ogni documento, così in analisi si può guardare a parte:
-- la **distorsione prospettica** (00-19) è il caso in cui il ritaglio con `doc_quad` dovrebbe aiutare di più;
-- la **poca luce** (70-89) è un degrado naturale che si somma alla sfocatura controllata, quindi i suoi
-  risultati vanno separati da quelli delle altre condizioni.
+con ogni chiamata, così in analisi si può guardare a parte. Restano 90 documenti per tipo (00-59 e 70-99).
 
-Restano 90 documenti per tipo (00-59 e 70-99), metà per telefono.
-
-**Campione.** Da questi si estraggono **8 documenti per tipo, 80 in tutto**, con seed fisso 42:
-1 per tipo va nello split **dev** (10 documenti, per mettere a punto il prompt) e 7 nello split
-**test** (70 documenti, usati una volta sola alla fine). Lo split è per documento: tutte le
-varianti di un documento (3 condizioni × σ) restano nello stesso split.
+**Campione.** Si estraggono a caso, senza reinserimento, **8 documenti per tipo, 64 in tutto**
+(seed fisso 42, `main.estrai_documenti`). Ogni documento compare in tutte le sue varianti
+(3 fonti × 3 σ), quindi non ci sono duplicati tra documenti diversi.
 
 ---
 
 ## 🧪 Domanda e disegno sperimentale
-- **Dati**: 80 documenti MIDV-2020, esclusi quelli fotografati con riflesso (vedi [Dataset](#-dataset)).
+- **Dati**: 64 documenti MIDV-2020 di 8 tipi, esclusi quelli fotografati con riflesso (vedi [Dataset](#-dataset)).
 - **Campi letti**: cognome, nome, numero del documento e data di nascita
   (`surname`, `name`, `number`, `birth_date` nelle annotazioni). Mescolano lettere e cifre,
   così si può vedere se la sfocatura colpisce più le une o le altre.
-- **Modello**: `qwen3.5:4b` in Ollama locale, con `num_ctx=8192` e `think=False`.
-  Una sola chiamata per foto, con risposta JSON a quattro campi validata con Pydantic;
-  per ogni campo il modello può dichiarare di non riuscire a leggerlo.
+- **Modello**: `qwen3.5:4b` in Ollama locale, con `temperature=0`, `seed=42`, `num_ctx=8192` e `think=False`.
+  Una sola chiamata per immagine, con risposta JSON a quattro campi validata con Pydantic;
+  per ogni campo il modello può rispondere `null` se non riesce a leggerlo.
   Per il numero il prompt chiede il numero identificativo principale, vicino a un'etichetta
-  di numero (No., Nº, Number, DNI…), e non codici secondari come il numero di supporto,
-  i codici di serie o la zona MRZ.
-- **Condizioni d'immagine**, tre per ogni documento:
-  - foto grezza, così come salvata dal telefono, senza applicare la rotazione EXIF:
-    le foto Samsung arrivano al modello ruotate di 90°;
-  - foto segmentata, cioè ritagliata e raddrizzata usando i quattro angoli annotati del
-    documento (`doc_quad`), in NumPy (`segmentazione.py`): omografia calcolata dai quattro
-    angoli e interpolazione bilineare, alla risoluzione nativa della foto con le proporzioni
-    del template; salvata in PNG in `dati/processed/segmentate/`;
-  - template, il file digitale originale del documento: il caso ideale, senza fotocamera.
+  di numero (No., Nº, Number, DNI…), e non codici secondari o la zona MRZ.
+  Il prompt è uno solo (`llm.ISTRUZIONI`) e non contiene mai la risposta giusta.
+- **Fonti dell'immagine**, tre per ogni documento:
+  - **foto** intera, come scattata dal telefono (raddrizzata se salvata in orizzontale), con lo sfondo;
+  - **segmentata**, cioè ritagliata e raddrizzata usando i quattro angoli annotati del documento
+    (`doc_quad`), in NumPy (`dataset.segmenta`): omografia calcolata dai quattro angoli e colore del
+    pixel più vicino, alle dimensioni del template; salvata in PNG in `dati/processed/segmentate/`;
+  - **template**, il file digitale originale del documento: il caso ideale, senza fotocamera.
 
-  Il passaggio da grezza a segmentata misura l'effetto del ritaglio (sfondo e prospettiva tolti);
+  Il passaggio da foto a segmentata misura l'effetto del ritaglio (sfondo e prospettiva tolti);
   quello da segmentata a template misura l'effetto della qualità di acquisizione.
-- **Trattamenti**: ogni condizione viene sfocata con un filtro gaussiano a più valori di σ noti,
-  compreso σ = 0 (nessuna sfocatura). Per ogni immagine si calcola un indice di nitidezza
-  in NumPy, la varianza del Laplaciano.
+- **Trattamento**: ogni fonte viene sfocata con un filtro gaussiano scritto in NumPy a σ = 0, 6 e 12
+  pixel (σ = 0: nessuna sfocatura). Per ogni immagine si calcola un **indice di nitidezza**, il log10
+  della varianza del Laplaciano, che permette di confrontare fonti con risoluzioni diverse.
 - **Esiti misurati**, per ogni campo: risponde correttamente, si astiene, sbaglia sicuro.
   È astensione un `null`, una stringa vuota o la parola «null» scritta come testo, che il
   modello a volte restituisce al posto del `null` JSON.
   Il confronto con il valore vero è esatto, dopo una normalizzazione dichiarata nel codice
-  (`esperimento.normalizza`): maiuscole, senza accenti e segni diacritici (Ğ → G, Ć → C; la Ə
-  azera, che non si scompone, diventa A), solo lettere e cifre, quindi senza spazi, punteggiatura
-  e separatori delle date. Una lettura che differisce solo per gli accenti conta come corretta.
-- **Valutazione**: 80 documenti originali, 10 in dev e 70 in test.
-  Tutte le varianti dello stesso documento finiscono nello stesso split.
-  I prompt si mettono a punto solo sul dev; il test si usa una volta sola, alla fine.
+  (`confronto.normalizza`): maiuscole, senza accenti e segni diacritici, solo lettere e cifre,
+  quindi senza spazi, punteggiatura e separatori delle date. Una lettura che differisce solo per
+  gli accenti conta come corretta.
 - **Archiviazione e analisi**: tutto sta in un database DuckDB (`dati/processed/esperimento.duckdb`)
-  e si interroga in SQL: la tabella `documenti` (campione, valori veri, percorsi delle immagini),
-  la tabella `esecuzioni` (configurazione di ogni esecuzione) e la tabella `risultati`
-  (risposte del modello ed esiti). L'analisi e i grafici usano pandas e matplotlib.
+  con due tabelle, `chiamate` (una riga per immagine inviata: documento, fonte, σ, nitidezza, esito
+  della chiamata, tempi di ogni fase, quote degli esiti) e `campi` (una riga per campo letto: valore
+  vero, valore letto, esito), collegate da `id_chiamata`. L'analisi usa pandas e matplotlib.
 
 ---
 
 ## 🗂️ Struttura
-- `codice/` moduli Python della pipeline: `dataset.py`, `segmentazione.py`, `sfocatura.py`,
-  `llm.py`, `esperimento.py`, `analisi.py`, e `main.py`, il punto d'ingresso. Percorsi e
-  parametri (seed, campione, σ, modello…) stanno in `main.py` e si passano alle funzioni
-  come argomenti.
+- `codice/` moduli Python della pipeline, ognuno documentato in `docs/` con testo e diagrammi:
+
+  | Passo | Modulo | Cosa fa | Documentazione |
+  |---|---|---|---|
+  | — | `main.py` | punto d'ingresso: estrae i documenti e guida la run | [`docs/main.md`](docs/main.md) |
+  | 1 | `dataset.py` | `Documento`: valori veri, 4 angoli, le 3 fonti, segmentazione | [`docs/dataset.md`](docs/dataset.md) |
+  | 2 | `sfocatura.py` | sfocatura gaussiana e indice di nitidezza | [`docs/sfocatura.md`](docs/sfocatura.md) |
+  | 3 | `llm.py` | chiamata al modello con output strutturato | [`docs/llm.md`](docs/llm.md) |
+  | 4 | `confronto.py` | valori veri ed esito di ogni campo | [`docs/confronto.md`](docs/confronto.md) |
+  | 5 | `database.py` | tabelle `chiamate` e `campi` in DuckDB | [`docs/database.md`](docs/database.md) |
+  | — | `cronometro.py` | decoratore `@timer`: i tempi di ogni fase | [`docs/cronometro.md`](docs/cronometro.md) |
+  | 6 | `analisi.py` | tabelle e grafici dai dati salvati | [`docs/analisi.md`](docs/analisi.md) |
+- `docs/` documentazione dei moduli e del dataset, immagini
 - `tests/` test `pytest`
 - `dati/` dati locali, esclusi da Git (vedi [`dati/README.md`](dati/README.md))
+- `risultati/grafici/` grafici prodotti da `analisi.py`
+
+```mermaid
+flowchart LR
+    A["dataset.py<br/>Documento e 3 fonti"] --> B["sfocatura.py<br/>σ = 0, 6, 12 + nitidezza"]
+    B --> C["llm.py<br/>qwen3.5:4b, JSON"]
+    C --> D["confronto.py<br/>corretto / astensione / errore"]
+    D --> E["database.py<br/>chiamate + campi"]
+    E --> F["analisi.py<br/>tabelle e grafici"]
+    M["main.py"] -. guida .-> A
+    T["cronometro.py<br/>@timer"] -. tempi .-> E
+```
 
 ---
 
@@ -164,18 +178,24 @@ py -3.12 -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 ```
+L'ambiente è un venv con `requirements.txt` invece di Conda: è una scelta personale, le versioni delle
+librerie sono comunque fissate.
 
 ---
 
 ## ▶️ Esecuzione
-Dalla cartella di questo README, con il venv attivo:
+Dalla cartella di questo README, con il venv attivo e Ollama acceso:
 ```
 python codice/main.py
 ```
-Per ora prepara il campione: estrae gli 80 documenti, salva le foto segmentate in
-`dati/processed/segmentate/` e scrive la tabella `documenti` in `dati/processed/esperimento.duckdb`
-(circa 4 minuti la prima volta; le volte successive le foto già segmentate si saltano).
-Esperimento e analisi si aggiungeranno man mano che i moduli vengono scritti.
+Esegue l'esperimento: 64 documenti × 3 fonti × 3 σ = 576 chiamate al modello, salvate un documento
+alla volta in `dati/processed/esperimento.duckdb`. Durata misurata su una RTX 4090 Laptop: circa
+70-100 minuti (66-95 s a documento). Le foto segmentate si creano la prima volta e poi si riusano.
+
+Poi l'analisi, che legge il database e salva i grafici in `risultati/grafici/`:
+```
+python codice/analisi.py
+```
 
 Test:
 ```
@@ -185,9 +205,10 @@ pytest
 ---
 
 ## 🔁 Riproducibilità
-Versioni delle librerie fissate in `requirements.txt`, `temperature=0` e `seed`
-fissato nelle chiamate al modello, split dev/test deterministico, configurazione
-di ogni esecuzione registrata nella tabella `esecuzioni` del database DuckDB.
+Versioni delle librerie fissate in `requirements.txt`; campione estratto con seed fisso (42);
+`temperature=0` e `seed` fissato nelle chiamate al modello; prompt unico nel codice (`llm.ISTRUZIONI`);
+ogni riga del database porta l'ora d'inizio della sua esecuzione (`esecuzione`), così più run nello
+stesso database restano distinguibili.
 
 ---
 
@@ -196,20 +217,21 @@ di ogni esecuzione registrata nella tabella `esecuzioni` del database DuckDB.
   etichettati. Che valgano anche per altri testi degradati (insegne, scontrini, moduli)
   è un'ipotesi da verificare, non una conclusione di questo lavoro.
 - I documenti sono fittizi e si prova un solo modello locale da 4 miliardi di parametri.
+- **σ non è confrontabile tra fonti**: è misurato in pixel, e nella foto il documento occupa meno
+  pixel che nella segmentata e nel template, quindi lo stesso σ lo sfoca di più. Per questo i confronti
+  tra fonti si fanno sull'indice di nitidezza.
+- Anche con `temperature=0` e `seed` fissi, ripetendo la stessa chiamata il modello ha dato in rari casi
+  risposte diverse (piccolo non-determinismo di Ollama).
 - Un documento (`lva_passport/92`) non ha il numero annotato: per quel campo resta escluso.
-- Rotazione e telefono coincidono: sono ruotate tutte e sole le foto Samsung, quindi nella
-  foto grezza i due effetti non si possono separare. Sulla foto ruotata il modello può anche
-  attribuire una riga al campo sbagliato (in calibrazione il secondo cognome spagnolo letto
-  come parte del nome): lo stesso sbaglio conta come errore su due campi.
 - Il campo `number` non indica la stessa cosa in tutti i tipi: per `esp_id` è il numero DNI del
   titolare, mentre sulla carta è stampato anche il numero di supporto. Il prompt chiede il numero
   identificativo principale, ma con un modello da 4B l'ambiguità può restare.
-- Le condizioni di scatto non sono bilanciate nel campione (da 7 a 22 documenti per
+- Il confronto esatto conta allo stesso modo un errore "vicino" (ALL per Alii) e un valore inventato.
+- Le condizioni di scatto non sono bilanciate nel campione (da 5 a 20 documenti per
   condizione), perché si campiona per tipo e non per condizione: i confronti tra condizioni
-  si basano su gruppi piccoli.
-- In 5 foto del campione (`esp_id_47`, `grc_passport_19`, `lva_passport_88`, `srb_passport_56`,
-  `srb_passport_84`) un angolo del documento esce dall'inquadratura: nella foto segmentata la
-  zona mancante è nera.
+  si basano su gruppi piccoli; lo stesso vale per i confronti per tipo (8 documenti ciascuno).
+- In 3 foto del campione (`esp_id_47`, `srb_passport_21`, `srb_passport_81`) un angolo del documento
+  esce dall'inquadratura: nella foto segmentata la zona mancante è nera.
 
 ---
 
