@@ -4,26 +4,38 @@ from typing import Any, Callable, TypeVar
 
 F = TypeVar("F", bound=Callable[..., Any])
 
-REGISTRO: list[dict[str, Any]] = []  # una voce per ogni chiamata cronometrata
+CRONOMETRATE: list[str] = []  # i nomi delle funzioni decorate con @timer (diventano colonne della tabella)
+REGISTRO: list[tuple[str, float]] = []  # (funzione, durata in secondi), una voce per ogni chiamata
 
 
 def timer(func: F) -> F:
-    """Misura il tempo di esecuzione di func e lo registra insieme al documento (il primo argomento)."""
-    # il timer del Modulo 1 (slide 54-56), specializzato: invece di stampare, registra la durata
-    # legata al documento elaborato, così si può salvare nel DB e analizzare per documento
+    """Primo passo, MISURARE: cronometra ogni chiamata di func e annota la durata in REGISTRO."""
+    # il timer del Modulo 1 (slide 54-56), con una differenza: invece di stampare la durata la annota.
+    # Il decoratore sta "dentro" la funzione misurata (sfoca, leggi_immagine, ...): sa quanto è durata,
+    # ma non sa per quale chiamata al modello sta lavorando, né in quale riga del DB andrà la durata.
+    # Per questo si limita ad annotarla: ad assegnarla alla riga giusta ci pensa raccogli_durate.
+    CRONOMETRATE.append(func.__name__)  # avviene una volta sola, quando si definisce la funzione
 
     @functools.wraps(func)
     def wrapper(*args: Any, **kwargs: Any) -> Any:
         t0     = time.perf_counter()
         result = func(*args, **kwargs)
         elapsed = time.perf_counter() - t0
-        documento = args[0]  # leggi_immagine: self; segmenta: documento
-        REGISTRO.append({
-            "funzione": func.__name__,
-            "tipo": documento.tipo, "numero": documento.numero,
-            "fonte": args[1] if len(args) > 1 else None,  # solo leggi_immagine riceve la fonte
-            "durata_ms": round(elapsed * 1000, 3),
-        })
+        REGISTRO.append((func.__name__, round(elapsed, 3)))
         return result
 
     return wrapper  # type: ignore[return-value]
+
+
+def raccogli_durate() -> dict[str, float]:
+    """Secondo passo, ASSEGNARE: le durate annotate dall'ultima raccolta, pronte per la riga della chiamata."""
+    # La chiama il main alla fine di ogni chiamata al modello, cioè nel momento in cui sa a quale
+    # id_chiamata appartengono le durate annotate da timer: le prende tutte e svuota il registro,
+    # così la chiamata successiva riparte da zero e ogni durata finisce in una sola riga.
+    # Restituisce un dizionario {"sfoca_s": ..., "interroga_llm_s": ..., ...}, una chiave per colonna.
+    # se una funzione compare più volte vale l'ultima: segmenta legge la foto al suo interno, ma quella
+    # lettura è già compresa nella durata di segmenta e viene sostituita dalla lettura della prima fonte
+    durate = dict(REGISTRO)
+    REGISTRO.clear()
+    # tutte le funzioni, anche quelle non chiamate (NaN, NULL nel DB): così le colonne sono sempre le stesse
+    return {f"{nome}_s": durate.get(nome, float("nan")) for nome in CRONOMETRATE}

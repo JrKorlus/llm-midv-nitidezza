@@ -1,23 +1,18 @@
 from collections.abc import Iterable, Iterator
 from datetime import datetime
-from time import perf_counter
 
 import duckdb
 import numpy as np
 from ollama import Client
 
 from confronto import confronta, valori_veri
-from database import DATABASE, righe_risultato, salva_righe, salva_tempi
+from cronometro import raccogli_durate
+from database import DATABASE, riga_chiamata, righe_campi, salva_documento, ultimo_id_chiamata
 from dataset import CONDIZIONI, TIPI, Documento
 from llm import OLLAMA_HOST, interroga_llm
 from sfocatura import sfoca, varianza_laplaciano
 
 SIGMI: tuple[float, ...] = (0, 6, 12)  # in pixel
-
-
-def millisecondi(inizio: float) -> float:
-    # tempo trascorso da "inizio" (preso con perf_counter), in millisecondi: come nel progetto d'esempio
-    return round((perf_counter() - inizio) * 1000, 3)
 
 
 def estrai_documenti(n_per_tipo: int = 8, seed: int = 42) -> Iterator[Documento]:
@@ -52,30 +47,27 @@ if __name__ == "__main__":
     client = Client(host=OLLAMA_HOST, timeout=180)  # una volta sola, prima dei cicli
     inizio_esecuzione = datetime.now()  # identifica la run: uguale in tutte le sue righe
     with duckdb.connect(DATABASE) as connessione:  # aperto una volta per tutta la run, chiuso anche se si interrompe
+        id_chiamata = ultimo_id_chiamata(connessione)  # si continua dall'ultimo numero già salvato
         for documento in estrai_documenti():
             veri = valori_veri(documento)  # una volta per documento: uguali per tutte le sue varianti
-            righe = []  # le righe di questo documento: una per campo, per ogni fonte e σ
+            chiamate = []  # una riga per chiamata al modello (9 per documento)
+            campi = []  # una riga per campo letto (4 per chiamata)
             for fonte, immagine in tipologia_foto_automatiche(documento):
                 for sigma in SIGMI:
-                    tempi = {}  # durata di ogni fase di questa variante, in millisecondi
-
-                    inizio = perf_counter()
                     sfocata = sfoca(immagine, sigma)
-                    tempi["sfocatura_ms"] = millisecondi(inizio)
-
-                    inizio = perf_counter()
                     nitidezza = varianza_laplaciano(sfocata)
-                    tempi["nitidezza_ms"] = millisecondi(inizio)
-
-                    risultato = interroga_llm(client, sfocata)  # la sua durata è già in risultato["latenza_ms"]
-
-                    inizio = perf_counter()
+                    risultato = interroga_llm(client, sfocata)
                     esiti = confronta(veri, risultato["lettura"])
-                    tempi["confronto_ms"] = millisecondi(inizio)
+                    # le durate di tutte le funzioni con @timer chiamate dalla raccolta precedente: oltre
+                    # alle 4 qui sopra, nella prima chiamata di una fonte anche leggi_immagine e nella prima
+                    # del documento anche segmenta (se il PNG non esisteva); NaN dove non c'è nulla
+                    tempi = raccogli_durate()
 
-                    righe += righe_risultato(inizio_esecuzione, documento, fonte, sigma, nitidezza,
-                                             veri, risultato, esiti, tempi)
+                    id_chiamata += 1
+                    chiamate.append(riga_chiamata(id_chiamata, inizio_esecuzione, documento, fonte, sigma,
+                                                  nitidezza, risultato, tempi))
+                    campi += righe_campi(id_chiamata, veri, risultato["lettura"], esiti)
                     print(documento.tipo, documento.numero, fonte, sigma, round(nitidezza, 2),
                           risultato["status"], esiti)
-            salva_righe(connessione, righe)  # un documento alla volta: se la run si ferma, si perde solo quello in corso
-            salva_tempi(connessione, inizio_esecuzione)  # letture e segmentazione di questo documento
+            # un documento alla volta: se la run si ferma, si perde solo quello in corso
+            salva_documento(connessione, chiamate, campi)  # con le quote degli esiti per chiamata

@@ -1,7 +1,10 @@
 import unicodedata
 
+from cronometro import timer
 from dataset import Documento
 from llm import RispostaDocumento
+
+ESITI: tuple[str, ...] = ("corretto", "astensione", "errore")  # i valori che può restituire esito
 
 
 def valori_veri(documento: Documento) -> dict[str, str]:
@@ -30,6 +33,7 @@ def esito(valore_vero: str, valore_letto: str | None) -> str:
     return "corretto" if normalizza(valore_letto) == normalizza(valore_vero) else "errore"
 
 
+@timer
 def confronta(veri: dict[str, str], lettura: RispostaDocumento | None) -> dict[str, str]:
     # l'esito di ogni campo che ha un valore vero; vuoto se la chiamata è fallita (lettura None)
     esiti = {}

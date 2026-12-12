@@ -2,7 +2,10 @@ import math
 
 import numpy as np
 
+from cronometro import timer
 
+
+@timer
 def sfoca(immagine: np.ndarray, sigma: float) -> np.ndarray:
     """Sfoca un'immagine uint8 con un filtro gaussiano di deviazione standard sigma (in pixel); con sigma = 0 la restituisce così com'è."""
 
@@ -37,6 +40,7 @@ def sfoca(immagine: np.ndarray, sigma: float) -> np.ndarray:
     return np.clip(np.round(colonne), 0, 255).astype(np.uint8)
 
 
+@timer
 def varianza_laplaciano(immagine: np.ndarray, passo: int = 4) -> float:
     """Indice di nitidezza: log10 della varianza del Laplaciano dell'immagine in grigio (più alto = più nitida)."""
     # grigio: media pesata dei 3 canali (pesi della luminosità percepita), prodotto matrice-vettore con @

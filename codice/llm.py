@@ -1,11 +1,12 @@
 import io
-from time import perf_counter
 from typing import Any
 
 import matplotlib.pyplot as plt
 import numpy as np
 from ollama import Client
 from pydantic import BaseModel, ConfigDict
+
+from cronometro import timer
 
 OLLAMA_HOST = "http://localhost:11434"
 MODELLO = "qwen3.5:4b"  # deve essere già scaricato in Ollama locale
@@ -37,6 +38,7 @@ class RispostaDocumento(BaseModel):
     birth_date: str | None
 
 
+@timer  # la durata comprende la codifica PNG e la chiamata al modello
 def interroga_llm(client: Client, immagine: np.ndarray) -> dict[str, Any]:
     # l'immagine come file PNG in memoria: BytesIO è un file finto, niente scritture su disco
     buffer = io.BytesIO()
@@ -50,14 +52,12 @@ def interroga_llm(client: Client, immagine: np.ndarray) -> dict[str, Any]:
     testi = [{"role": m["role"], "content": m["content"]} for m in messaggi]
     risultato = {"messaggi": testi, "status": "", "errore": "",
                  "risposta_grezza": "", "lettura": None, "token_input": None, "token_output": None,
-                 "latenza_ms": None, "done_reason": None}
+                 "done_reason": None}
     fase = "llm"
-    inizio = perf_counter()
     try:
         risposta = client.chat(model=MODELLO, messages=messaggi, stream=False, think=False,
                                format=RispostaDocumento.model_json_schema(), options=OPZIONI)
-        risultato.update(latenza_ms=round((perf_counter() - inizio) * 1000, 3),
-                         risposta_grezza=risposta.message.content,
+        risultato.update(risposta_grezza=risposta.message.content,
                          token_input=risposta.prompt_eval_count, token_output=risposta.eval_count,
                          done_reason=risposta.done_reason)
         fase = "validazione"
