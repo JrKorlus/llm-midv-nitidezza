@@ -25,9 +25,13 @@
     <img src="https://img.shields.io/badge/test-pytest-0A9EDC" alt="pytest" />
   </p>
   <p>
-    <a href="https://jrkorlus.github.io/llm-midv-nitidezza/presentazione/"><b>▶ Apri la presentazione</b></a>
-    · frecce o spazio per avanzare, <kbd>F</kbd> schermo intero, <kbd>N</kbd> note ·
-    <a href="presentazione/presentazione_De_Rosa.pdf">PDF</a>
+    <a href="https://jrkorlus.github.io/llm-midv-nitidezza/presentazione/"><img src="https://img.shields.io/badge/%E2%96%B6%20Apri%20la%20presentazione-F2B33D?style=for-the-badge" alt="Apri la presentazione" /></a>
+    &nbsp;
+    <a href="https://jrkorlus.github.io/llm-midv-nitidezza/documento/project_work_De_Rosa.pdf"><img src="https://img.shields.io/badge/%F0%9F%93%84%20Leggi%20il%20documento-2C2C2A?style=for-the-badge" alt="Leggi il documento" /></a>
+  </p>
+  <p>
+    <sub>Presentazione: frecce o spazio per avanzare, <kbd>F</kbd> schermo intero, <kbd>N</kbd> note ·
+    <a href="presentazione/presentazione_De_Rosa.pdf">versione PDF</a></sub>
   </p>
 </div>
 
