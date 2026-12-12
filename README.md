@@ -137,25 +137,9 @@ quattro angoli del documento, `doc_quad`). Download, versione e struttura sono i
 | 6 | `database.py` | salva i risultati del documento |
 | 7 | `analisi.py` | calcola metriche e grafici |
 
-```mermaid
-flowchart TD
-    P1["1 · estrai il campione (64)"] --> DOC
-    subgraph DOC["per ogni documento"]
-        direction TD
-        P2["2 · dati grezzi e segmentata"] --> P3["3 · valori veri"]
-        P3 --> FON
-        subgraph FON["per ogni fonte"]
-            direction TD
-            P4["4 · prepara l'immagine"] --> SIG
-            subgraph SIG["5 · per ogni σ"]
-                direction LR
-                S1["sfoca"] --> S2["nitidezza"] --> S3["modello"] --> S4["esiti"]
-            end
-        end
-        FON --> P6["6 · salva in DuckDB"]
-    end
-    DOC --> P7["7 · metriche e grafici"]
-```
+<p align="center">
+  <img src="documento/img/pipeline.png" alt="Sequenza logica della pipeline" width="100%" />
+</p>
 
 La pipeline è **lazy** (generatori: un'immagine alla volta in memoria) e salva dopo ogni documento in
 DuckDB, in due tabelle collegate da `id_chiamata` (uno a molti): `chiamate`, una riga per immagine (fonte, σ,
