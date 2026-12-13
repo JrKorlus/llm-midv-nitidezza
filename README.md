@@ -256,6 +256,11 @@ python codice/analisi.py
 pytest
 ```
 
+Prova veloce su un solo documento, senza scrivere nel database (stampa per ogni σ nitidezza, lettura ed esiti):
+```
+python codice/prova.py alb_id 7 --sigmi 0 12
+```
+
 ---
 
 ## 🔁 Riproducibilità
