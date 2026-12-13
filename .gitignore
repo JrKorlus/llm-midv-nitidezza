@@ -10,7 +10,9 @@ __pycache__/
 
 # Dati pesanti (MIDV-2020, ~4,6 GB) e immagini derivate: restano solo in locale
 dati/raw/
-dati/processed/
+dati/processed/*
+# tranne il database della run finale (~0,8 MB), da cui si calcolano le metriche
+!dati/processed/esperimento.duckdb
 
 # Sistema operativo ed editor
 .DS_Store

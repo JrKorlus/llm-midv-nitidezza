@@ -41,5 +41,6 @@ Il numero della foto indica telefono e condizioni di scatto (tabella in `readme.
 ad esempio 00-19 hanno distorsioni prospettiche e 70-89 poca luce.
 
 `dati/processed/` contiene le foto segmentate (`segmentate/<tipo>_<NN>.png`) e il database
-`esperimento.duckdb` (tabelle `chiamate` e `campi`), rigenerabili con `codice/main.py` ed esclusi
-da Git. Le immagini sfocate non si salvano: si calcolano al volo durante l'esperimento.
+`esperimento.duckdb` (tabelle `chiamate` e `campi`), entrambi rigenerabili con `codice/main.py`. Le
+segmentate sono escluse da Git; il database della run finale (576 chiamate, 2295 campi, 12/12/2026) è
+incluso, così `codice/analisi.py` ricalcola metriche e grafici senza rieseguire l'esperimento. Le immagini sfocate non si salvano: si calcolano al volo durante l'esperimento.

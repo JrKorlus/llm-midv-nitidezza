@@ -250,7 +250,8 @@ Esegue l'esperimento (64 documenti × 3 fonti × 3 σ = 576 chiamate), salvando 
 `dati/processed/esperimento.duckdb`; su una RTX 4090 Laptop la run finale ha richiesto circa 66 minuti.
 Le foto segmentate si creano la prima volta e poi si riusano.
 
-Analisi (legge il database e salva i grafici in `risultati/grafici/`) e test:
+Analisi (legge il database e salva i grafici in `risultati/grafici/`) e test. Il database della run finale
+è incluso nella repository, quindi l'analisi funziona anche senza dataset né Ollama:
 ```
 python codice/analisi.py
 pytest
